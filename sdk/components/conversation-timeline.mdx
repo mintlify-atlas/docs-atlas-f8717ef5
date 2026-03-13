@@ -1,0 +1,341 @@
+---
+title: "ConversationTimeline"
+description: "Scrollable timeline for displaying conversation messages with auto-scroll and pagination"
+icon: "timeline"
+---
+
+The `ConversationTimeline` component provides a scrollable container for displaying conversation messages with built-in auto-scroll behavior, scroll masks, and pagination callbacks. It's designed to handle real-time message updates and infinite scrolling.
+
+## Import
+
+```tsx
+import { 
+  ConversationTimeline,
+  ConversationTimelineContainer,
+  ConversationTimelineLoading,
+  ConversationTimelineEmpty
+} from '@cossistant/react/primitives';
+```
+
+## Basic Usage
+
+```tsx
+import { ConversationTimeline } from '@cossistant/react/primitives';
+import { TimelineItem } from '@cossistant/types';
+
+function ChatTimeline({ messages }: { messages: TimelineItem[] }) {
+  return (
+    <ConversationTimeline items={messages}>
+      {messages.map(message => (
+        <MessageItem key={message.id} message={message} />
+      ))}
+    </ConversationTimeline>
+  );
+}
+```
+
+## Render Props Pattern
+
+Access timeline state to show loading indicators and empty states:
+
+```tsx
+<ConversationTimeline 
+  items={messages}
+  isLoading={isLoadingMore}
+  hasMore={hasMoreMessages}
+>
+  {({ itemCount, isLoading, hasMore, isEmpty }) => (
+    <>
+      {isEmpty && (
+        <div>No messages yet. Start a conversation!</div>
+      )}
+      
+      {isLoading && (
+        <div>Loading more messages...</div>
+      )}
+      
+      {!isEmpty && messages.map(message => (
+        <MessageItem key={message.id} message={message} />
+      ))}
+    </>
+  )}
+</ConversationTimeline>
+```
+
+## Props
+
+<ParamField path="items" type="TimelineItem[]" default="[]">
+  Array of timeline items to display. The component tracks these to trigger auto-scroll when new items are added.
+</ParamField>
+
+<ParamField path="isLoading" type="boolean" default="false">
+  Whether more timeline items are currently being loaded. Passed to render prop children for showing loading states.
+</ParamField>
+
+<ParamField path="hasMore" type="boolean" default="false">
+  Whether there are more items available to load. Passed to render prop children for pagination controls.
+</ParamField>
+
+<ParamField path="autoScroll" type="boolean" default="true">
+  Whether to automatically scroll to the bottom when new items are added. Only scrolls if the user is already at the bottom.
+</ParamField>
+
+<ParamField path="maskHeight" type="string" default="'54px'">
+  Height of the scroll fade mask at the top and bottom edges.
+</ParamField>
+
+<ParamField path="onScrollEnd" type="() => void">
+  Callback fired when the user scrolls to the bottom of the timeline. Useful for implementing "load more" functionality.
+</ParamField>
+
+<ParamField path="onScrollStart" type="() => void">
+  Callback fired when the user scrolls to the top of the timeline. Useful for loading older messages.
+</ParamField>
+
+<ParamField path="asChild" type="boolean" default="false">
+  When true, merges props with the immediate child element instead of rendering a div.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes to apply to the timeline container.
+</ParamField>
+
+<ParamField path="children" type="ReactNode | ((props: ConversationTimelineRenderProps) => ReactNode)">
+  Content to render inside the timeline. Can be static or a render function receiving timeline state.
+</ParamField>
+
+## Render Props
+
+<ParamField path="itemCount" type="number">
+  Number of items currently in the timeline.
+</ParamField>
+
+<ParamField path="isLoading" type="boolean">
+  Loading state passed from props.
+</ParamField>
+
+<ParamField path="hasMore" type="boolean">
+  Whether more items are available, passed from props.
+</ParamField>
+
+<ParamField path="isEmpty" type="boolean">
+  Whether the timeline has zero items.
+</ParamField>
+
+## Auto-Scroll Behavior
+
+The timeline intelligently handles auto-scrolling:
+
+- **Initial load**: Instantly scrolls to bottom (no animation)
+- **New messages**: Smoothly scrolls to bottom if user is already at the bottom
+- **User scrolled up**: Does not auto-scroll when new messages arrive
+- **Grace period**: First 300ms after mount uses instant scroll
+
+## Infinite Scrolling
+
+Implement infinite scrolling with the scroll callbacks:
+
+```tsx
+function InfiniteTimeline() {
+  const [messages, setMessages] = useState<TimelineItem[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const loadMore = async () => {
+    if (isLoading || !hasMore) return;
+    
+    setIsLoading(true);
+    const olderMessages = await fetchOlderMessages();
+    
+    if (olderMessages.length === 0) {
+      setHasMore(false);
+    } else {
+      setMessages(prev => [...olderMessages, ...prev]);
+    }
+    
+    setIsLoading(false);
+  };
+
+  return (
+    <ConversationTimeline
+      items={messages}
+      isLoading={isLoading}
+      hasMore={hasMore}
+      onScrollStart={loadMore}
+    >
+      {messages.map(message => (
+        <MessageItem key={message.id} message={message} />
+      ))}
+    </ConversationTimeline>
+  );
+}
+```
+
+## Helper Components
+
+### ConversationTimelineContainer
+
+Wrapper for adding padding or backgrounds without affecting core timeline logic:
+
+```tsx
+<ConversationTimeline items={messages}>
+  <ConversationTimelineContainer className="px-4 py-2">
+    {/* your messages */}
+  </ConversationTimelineContainer>
+</ConversationTimeline>
+```
+
+**Props:**
+- `children`: Content to render
+- `asChild`: Merge with child element
+- `className`: Additional CSS classes
+
+### ConversationTimelineLoading
+
+Accessible loading state container:
+
+```tsx
+<ConversationTimelineLoading>
+  <div className="flex justify-center p-4">
+    <Spinner />Loading messages...
+  </div>
+</ConversationTimelineLoading>
+```
+
+**Features:**
+- Automatically includes `role="status"`
+- Includes `aria-label="Loading timeline items"`
+
+### ConversationTimelineEmpty
+
+Accessible empty state container:
+
+```tsx
+<ConversationTimelineEmpty>
+  <div className="text-center p-8">
+    <p>No messages yet</p>
+    <p>Start a conversation to get help</p>
+  </div>
+</ConversationTimelineEmpty>
+```
+
+**Features:**
+- Automatically includes `role="status"`
+- Includes `aria-label="No timeline items"`
+
+## Complete Example
+
+```tsx
+function ChatInterface() {
+  const { messages, isLoading, hasMore, loadMore } = useMessages();
+
+  return (
+    <ConversationTimeline
+      items={messages}
+      isLoading={isLoading}
+      hasMore={hasMore}
+      onScrollStart={loadMore}
+      className="h-full w-full"
+    >
+      {({ isEmpty, isLoading }) => (
+        <ConversationTimelineContainer className="px-4 py-6">
+          {isLoading && (
+            <ConversationTimelineLoading>
+              <Spinner />Loading...
+            </ConversationTimelineLoading>
+          )}
+          
+          {isEmpty && !isLoading && (
+            <ConversationTimelineEmpty>
+              <EmptyState />
+            </ConversationTimelineEmpty>
+          )}
+          
+          {!isEmpty && messages.map(message => (
+            <MessageBubble 
+              key={message.id} 
+              message={message} 
+            />
+          ))}
+        </ConversationTimelineContainer>
+      )}
+    </ConversationTimeline>
+  );
+}
+```
+
+## Accessibility Features
+
+The timeline includes proper ARIA attributes:
+
+- `role="log"` - Identifies as a live region log
+- `aria-label="Conversation timeline"` - Descriptive label
+- `aria-live="polite"` - Announces new messages
+- `aria-relevant="additions"` - Only announces new content
+
+## Styling
+
+The component uses scroll masks for fade effects at edges:
+
+```tsx
+<ConversationTimeline 
+  className="overflow-y-scroll h-96"
+  maskHeight="64px" // Larger fade effect
+  items={messages}
+>
+  {/* content */}
+</ConversationTimeline>
+```
+
+Custom scrollbar styling:
+
+```css
+.my-timeline {
+  scrollbar-width: thin;
+  scrollbar-color: #888 transparent;
+}
+
+.my-timeline::-webkit-scrollbar {
+  width: 8px;
+}
+
+.my-timeline::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 4px;
+}
+```
+
+## Related Components
+
+- [SupportWindow](/sdk/components/support-window) - Dialog container
+- [MultimodalInput](/sdk/components/message-composer) - Input for sending messages
+- [ConversationTimelineList](/sdk/components/conversation-timeline) - Higher-level timeline with built-in message rendering
+
+## Type Definitions
+
+```typescript
+type ConversationTimelineRenderProps = {
+  itemCount: number;
+  isLoading?: boolean;
+  hasMore?: boolean;
+  isEmpty: boolean;
+};
+
+type ConversationTimelineProps = Omit<
+  React.HTMLAttributes<HTMLDivElement>,
+  "children"
+> & {
+  children?:
+    | React.ReactNode
+    | ((props: ConversationTimelineRenderProps) => React.ReactNode);
+  asChild?: boolean;
+  className?: string;
+  items?: TimelineItem[];
+  isLoading?: boolean;
+  hasMore?: boolean;
+  autoScroll?: boolean;
+  maskHeight?: string;
+  onScrollEnd?: () => void;
+  onScrollStart?: () => void;
+};
+```

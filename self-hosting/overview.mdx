@@ -1,0 +1,156 @@
+---
+title: Self-Hosting Overview
+description: Learn about self-hosting Cossistant and the benefits of running your own instance
+---
+
+## What is Self-Hosting?
+
+Self-hosting Cossistant gives you complete control over your chat support infrastructure. You can run Cossistant on your own servers, customize it to your needs, and maintain full ownership of your data.
+
+## Benefits of Self-Hosting
+
+### Complete Data Control
+All customer conversations, user data, and analytics remain on your infrastructure. You maintain full control over data privacy, compliance, and security policies.
+
+### Customization Freedom
+Modify any part of the codebase to match your specific requirements. Add custom features, integrate with internal systems, or adjust the UI to match your brand.
+
+### Cost Optimization
+For high-volume usage, self-hosting can be more cost-effective than managed plans. You pay only for the infrastructure you use.
+
+### Compliance & Security
+Meet strict regulatory requirements by keeping all data within your infrastructure. Implement custom security policies and audit trails.
+
+## Architecture Overview
+
+Cossistant uses a modern, scalable architecture:
+
+```mermaid
+graph TB
+    A[React Client] --> B[API Server]
+    A --> C[WebSocket Server]
+    B --> D[PostgreSQL]
+    B --> E[Redis]
+    C --> E
+    B --> F[S3 Storage]
+    B --> G[QStash Queue]
+    H[Workers] --> D
+    H --> E
+    G --> H
+```
+
+### Core Components
+
+<CardGroup cols={2}>
+  <Card title="API Server" icon="server">
+    Hono-based REST and tRPC API handling all business logic, authentication, and data operations.
+  </Card>
+  
+  <Card title="Workers" icon="gears">
+    Background job processing for emails, notifications, analytics, and scheduled tasks.
+  </Card>
+  
+  <Card title="PostgreSQL" icon="database">
+    Primary data store with pgvector extension for AI embeddings and vector search.
+  </Card>
+  
+  <Card title="Redis" icon="bolt">
+    Real-time pub/sub, session storage, rate limiting, and caching layer.
+  </Card>
+</CardGroup>
+
+## System Requirements
+
+### Minimum Requirements
+
+- **CPU**: 2 cores
+- **RAM**: 4GB
+- **Storage**: 20GB SSD
+- **OS**: Linux (Ubuntu 20.04+ recommended)
+
+### Recommended for Production
+
+- **CPU**: 4+ cores
+- **RAM**: 8GB+
+- **Storage**: 50GB+ SSD
+- **OS**: Linux with Docker support
+
+### Required Software
+
+<Steps>
+  <Step title="Docker & Docker Compose">
+    Version 20.10+ and Docker Compose v2.0+
+  </Step>
+  
+  <Step title="Node.js & Bun">
+    Node.js 20+ and Bun 1.0+ for building and running the application
+  </Step>
+  
+  <Step title="PostgreSQL 17">
+    With pgvector extension for vector embeddings
+  </Step>
+  
+  <Step title="Redis 7+">
+    For caching and real-time features
+  </Step>
+</Steps>
+
+## Deployment Options
+
+### Docker Compose (Recommended)
+
+The easiest way to get started. Run everything in containers with a single command.
+
+```bash
+docker-compose up -d
+```
+
+### Kubernetes
+
+For production-grade deployments with auto-scaling and high availability.
+
+### Manual Installation
+
+Install each component separately on bare metal or VMs for maximum control.
+
+## External Services
+
+<Warning>
+  Some features require external services. These are optional but recommended for full functionality.
+</Warning>
+
+### Required for Full Functionality
+
+- **S3-compatible storage**: File uploads and media storage (AWS S3, MinIO, etc.)
+- **Email service**: Transactional emails via Resend or SMTP
+- **QStash**: Background job processing (or use alternative queue systems)
+
+### Optional Services
+
+- **Tinybird**: Analytics and real-time dashboards
+- **OAuth providers**: Google, GitHub authentication
+- **AI providers**: OpenAI, Anthropic for AI agents
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Docker Setup" icon="docker" href="/self-hosting/docker-setup">
+    Get started with Docker Compose
+  </Card>
+  
+  <Card title="Environment Variables" icon="gear" href="/self-hosting/environment-variables">
+    Configure your environment
+  </Card>
+  
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Set up PostgreSQL and run migrations
+  </Card>
+  
+  <Card title="Deployment Guide" icon="rocket" href="/self-hosting/docker-setup">
+    Deploy to production
+  </Card>
+</CardGroup>
+
+## Support
+
+Need help with self-hosting? Join our [Discord community](https://discord.gg/vQkPjgvzcc) or check out the [GitHub issues](https://github.com/cossistant/cossistant/issues).

@@ -1,0 +1,539 @@
+---
+title: Server Components
+description: Use Cossistant with Next.js Server Components and Server-Side Rendering
+---
+
+The `@cossistant/next` package is designed to work seamlessly with Next.js App Router and Server Components. This guide covers best practices for integrating Cossistant in server-rendered environments.
+
+## Architecture overview
+
+Cossistant components are client-side React components that require browser APIs (WebSocket, localStorage, etc.). The Next.js SDK handles the client/server boundary automatically:
+
+- All exports are marked with `"use client"` internally
+- Server Components can import and render Cossistant components
+- Data fetching can happen server-side and passed to client components
+- No hydration mismatches or SSR errors
+
+## Basic setup with App Router
+
+The recommended setup places the `SupportProvider` in your root layout:
+
+<Steps>
+  <Step title="Create a client component wrapper">
+    Create a separate file for the support widget to keep your layout clean:
+
+    ```tsx app/components/support-widget.tsx
+    "use client";
+
+    import { SupportProvider, Support } from "@cossistant/next";
+    import "@cossistant/next/styles.css";
+
+    export function SupportWidget() {
+      return (
+        <SupportProvider>
+          <Support />
+        </SupportProvider>
+      );
+    }
+    ```
+
+    <Info>
+      The `"use client"` directive is technically optional since all Cossistant exports already have it, but it's good practice to add it explicitly.
+    </Info>
+  </Step>
+
+  <Step title="Add to root layout">
+    Import and render the widget in your Server Component layout:
+
+    ```tsx app/layout.tsx
+    import { SupportWidget } from "./components/support-widget";
+
+    export default function RootLayout({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      return (
+        <html lang="en">
+          <body>
+            {children}
+            <SupportWidget />
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Step>
+
+  <Step title="Set environment variable">
+    Add your API key to `.env.local`:
+
+    ```bash .env.local
+    NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_public_key_here
+    ```
+
+    <Warning>
+      The `NEXT_PUBLIC_` prefix is required for the API key to be available in the browser.
+    </Warning>
+  </Step>
+</Steps>
+
+## Server-side user identification
+
+One of the most powerful patterns is fetching user data server-side and passing it to `IdentifySupportVisitor`:
+
+### With Server Components
+
+```tsx app/dashboard/layout.tsx
+import { IdentifySupportVisitor } from "@cossistant/next";
+import { getCurrentUser } from "@/lib/auth";
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  // Fetch user data server-side
+  const user = await getCurrentUser();
+
+  return (
+    <div>
+      {user && (
+        <IdentifySupportVisitor
+          externalId={user.id}
+          email={user.email}
+          name={user.name}
+          image={user.avatar}
+          metadata={{
+            plan: user.subscription.plan,
+            signupDate: user.createdAt,
+            customerId: user.stripeCustomerId,
+          }}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+```
+
+### With authentication libraries
+
+<Tabs>
+  <Tab title="NextAuth.js">
+    ```tsx app/layout.tsx
+    import { auth } from "@/auth";
+    import { IdentifySupportVisitor } from "@cossistant/next";
+
+    export default async function RootLayout({ children }) {
+      const session = await auth();
+
+      return (
+        <html>
+          <body>
+            {session?.user && (
+              <IdentifySupportVisitor
+                email={session.user.email}
+                name={session.user.name}
+                image={session.user.image}
+                externalId={session.user.id}
+              />
+            )}
+            {children}
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Tab>
+
+  <Tab title="Clerk">
+    ```tsx app/layout.tsx
+    import { currentUser } from "@clerk/nextjs";
+    import { IdentifySupportVisitor } from "@cossistant/next";
+
+    export default async function RootLayout({ children }) {
+      const user = await currentUser();
+
+      return (
+        <html>
+          <body>
+            {user && (
+              <IdentifySupportVisitor
+                externalId={user.id}
+                email={user.emailAddresses[0]?.emailAddress}
+                name={user.fullName}
+                image={user.imageUrl}
+              />
+            )}
+            {children}
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Tab>
+
+  <Tab title="Supabase">
+    ```tsx app/layout.tsx
+    import { createServerComponentClient } from "@supabase/auth-helpers-nextjs";
+    import { cookies } from "next/headers";
+    import { IdentifySupportVisitor } from "@cossistant/next";
+
+    export default async function RootLayout({ children }) {
+      const supabase = createServerComponentClient({ cookies });
+      const { data: { user } } = await supabase.auth.getUser();
+
+      return (
+        <html>
+          <body>
+            {user && (
+              <IdentifySupportVisitor
+                externalId={user.id}
+                email={user.email}
+                metadata={{
+                  provider: user.app_metadata.provider,
+                }}
+              />
+            )}
+            {children}
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Dynamic configuration per page
+
+Use `SupportConfig` in Server Components to customize the widget based on the current page or user context:
+
+```tsx app/pricing/page.tsx
+import { SupportConfig } from "@cossistant/next";
+
+export default function PricingPage() {
+  return (
+    <>
+      <SupportConfig
+        defaultMessages={[
+          { 
+            role: "assistant", 
+            content: "Hi! I see you're on the pricing page. Do you have any questions about our plans?" 
+          }
+        ]}
+        quickOptions={[
+          "Compare plans",
+          "Enterprise pricing",
+          "Billing questions",
+          "Start free trial"
+        ]}
+      />
+      <h1>Pricing</h1>
+      {/* Rest of your page */}
+    </>
+  );
+}
+```
+
+### Context-aware configurations
+
+```tsx app/dashboard/settings/page.tsx
+import { SupportConfig } from "@cossistant/next";
+import { getCurrentPlan } from "@/lib/subscription";
+
+export default async function SettingsPage() {
+  const plan = await getCurrentPlan();
+
+  return (
+    <>
+      <SupportConfig
+        defaultMessages={[
+          { 
+            role: "assistant", 
+            content: `You're on the ${plan} plan. Need help with your settings?` 
+          }
+        ]}
+        quickOptions={
+          plan === "free" 
+            ? ["Upgrade to Pro", "Account settings", "Billing"]
+            : ["Account settings", "API keys", "Team management"]
+        }
+      />
+      <h1>Settings</h1>
+    </>
+  );
+}
+```
+
+## Async components pattern
+
+All Cossistant components work inside async Server Components:
+
+```tsx app/products/[id]/page.tsx
+import { SupportConfig } from "@cossistant/next";
+import { getProduct } from "@/lib/products";
+
+interface Props {
+  params: { id: string };
+}
+
+export default async function ProductPage({ params }: Props) {
+  // Fetch product data server-side
+  const product = await getProduct(params.id);
+
+  return (
+    <>
+      <SupportConfig
+        defaultMessages={[
+          { 
+            role: "assistant", 
+            content: `How can I help you with ${product.name}?` 
+          }
+        ]}
+        quickOptions={[
+          "Product details",
+          "Shipping info",
+          "Return policy",
+          "Contact sales"
+        ]}
+      />
+      <h1>{product.name}</h1>
+      <p>{product.description}</p>
+    </>
+  );
+}
+```
+
+## Accessing support state in Client Components
+
+When you need to interact with the support widget from a Client Component, use the `useSupport` hook:
+
+```tsx app/components/help-button.tsx
+"use client";
+
+import { useSupport } from "@cossistant/next";
+
+export function HelpButton() {
+  const { open, unreadCount } = useSupport();
+
+  return (
+    <button onClick={open} className="relative">
+      Get Help
+      {unreadCount > 0 && (
+        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+          {unreadCount}
+        </span>
+      )}
+    </button>
+  );
+}
+```
+
+Then use it in a Server Component:
+
+```tsx app/page.tsx
+import { HelpButton } from "./components/help-button";
+
+export default function HomePage() {
+  return (
+    <div>
+      <h1>Welcome</h1>
+      <HelpButton />
+    </div>
+  );
+}
+```
+
+## Environment variables
+
+Cossistant automatically reads environment variables prefixed with `NEXT_PUBLIC_`:
+
+```bash .env.local
+# Required
+NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_key_here
+
+# Optional - for self-hosted instances
+NEXT_PUBLIC_COSSISTANT_API_URL=https://api.your-domain.com/v1
+NEXT_PUBLIC_COSSISTANT_WS_URL=wss://api.your-domain.com/ws
+```
+
+Or pass them explicitly to `SupportProvider`:
+
+```tsx
+<SupportProvider
+  publicKey={process.env.NEXT_PUBLIC_COSSISTANT_API_KEY}
+  apiUrl={process.env.NEXT_PUBLIC_COSSISTANT_API_URL}
+  wsUrl={process.env.NEXT_PUBLIC_COSSISTANT_WS_URL}
+>
+  {children}
+</SupportProvider>
+```
+
+## Performance optimization
+
+### Code splitting
+
+The support widget is automatically code-split when using dynamic imports:
+
+```tsx app/components/support-widget.tsx
+import dynamic from "next/dynamic";
+
+const SupportWidget = dynamic(
+  () => import("@cossistant/next").then((mod) => ({
+    default: () => (
+      <mod.SupportProvider>
+        <mod.Support />
+      </mod.SupportProvider>
+    ),
+  })),
+  { ssr: false }
+);
+
+export default SupportWidget;
+```
+
+### Conditional loading
+
+Load the widget only when needed:
+
+```tsx app/components/support-widget.tsx
+"use client";
+
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+
+const SupportProvider = dynamic(() =>
+  import("@cossistant/next").then((mod) => mod.SupportProvider)
+);
+
+const Support = dynamic(() =>
+  import("@cossistant/next").then((mod) => mod.Support)
+);
+
+export function SupportWidget() {
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    // Load after 3 seconds or on user interaction
+    const timer = setTimeout(() => setShouldLoad(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!shouldLoad) return null;
+
+  return (
+    <SupportProvider>
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Common patterns
+
+### Layout-based identification
+
+```tsx app/(authenticated)/layout.tsx
+import { IdentifySupportVisitor } from "@cossistant/next";
+import { getUser } from "@/lib/auth";
+
+export default async function AuthenticatedLayout({ children }) {
+  const user = await getUser();
+
+  return (
+    <>
+      {user && <IdentifySupportVisitor {...user} />}
+      {children}
+    </>
+  );
+}
+```
+
+### Parallel data fetching
+
+```tsx app/page.tsx
+import { SupportConfig } from "@cossistant/next";
+
+async function getQuickActions() {
+  // Fetch from API or database
+  return ["Billing", "Technical Support"];
+}
+
+async function getGreeting() {
+  return { role: "assistant", content: "Welcome! How can we help?" };
+}
+
+export default async function HomePage() {
+  // Fetch in parallel
+  const [quickActions, greeting] = await Promise.all([
+    getQuickActions(),
+    getGreeting(),
+  ]);
+
+  return (
+    <>
+      <SupportConfig
+        quickOptions={quickActions}
+        defaultMessages={[greeting]}
+      />
+      <h1>Home</h1>
+    </>
+  );
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Hydration errors">
+    **Cause:** Mixing server-rendered and client-rendered state.
+
+    **Solution:** All Cossistant components are client-only. Ensure you're not trying to access browser APIs during SSR:
+
+    ```tsx
+    // ❌ Bad
+    const user = localStorage.getItem("user");
+
+    // ✅ Good
+    const [user, setUser] = useState(null);
+    useEffect(() => {
+      setUser(localStorage.getItem("user"));
+    }, []);
+    ```
+  </Accordion>
+
+  <Accordion title="Environment variables not working">
+    **Cause:** Missing `NEXT_PUBLIC_` prefix or not restarting dev server.
+
+    **Solution:**
+    - Add `NEXT_PUBLIC_` prefix to all Cossistant env vars
+    - Restart your Next.js dev server after changing `.env.local`
+    - Verify the variable is accessible: `console.log(process.env.NEXT_PUBLIC_COSSISTANT_API_KEY)`
+  </Accordion>
+
+  <Accordion title="Widget not appearing in production">
+    **Cause:** API key not set in production environment.
+
+    **Solution:** Add environment variables to your hosting provider (Vercel, Netlify, etc.):
+    - Vercel: Settings → Environment Variables
+    - Netlify: Site settings → Environment variables
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="API Routes" icon="route" href="/sdk/nextjs/api-routes">
+    Handle webhooks and Server Actions
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/getting-started/configuration">
+    Learn about all configuration options
+  </Card>
+  <Card title="Hooks Reference" icon="hook" href="/sdk/hooks/use-conversation">
+    Explore all available hooks
+  </Card>
+  <Card title="Examples" icon="code" href="https://github.com/cossistantcom/cossistant/tree/main/examples/nextjs-tailwind">
+    View complete Next.js examples
+  </Card>
+</CardGroup>

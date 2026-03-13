@@ -1,0 +1,349 @@
+---
+title: useRealtimeSupport
+description: Subscribe to real-time WebSocket events and connection status
+---
+
+The `useRealtimeSupport` hook subscribes to WebSocket updates pushed by the provider-level `WebSocketProvider`. It delegates low-level connection state while optionally invoking a consumer-supplied `onEvent` handler for every realtime event.
+
+## Signature
+
+```typescript
+function useRealtimeSupport(
+  options?: UseRealtimeSupportOptions
+): UseRealtimeSupportResult
+```
+
+## Parameters
+
+<ParamField path="options" type="UseRealtimeSupportOptions">
+  <Expandable title="properties">
+    <ParamField path="onEvent" type="function">
+      Callback invoked for every realtime event received.
+
+      ```typescript
+      (event: AnyRealtimeEvent) => void
+      ```
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Value
+
+<ResponseField name="isConnected" type="boolean">
+  Whether the WebSocket connection is currently established.
+</ResponseField>
+
+<ResponseField name="isConnecting" type="boolean">
+  Whether the WebSocket is currently attempting to connect.
+</ResponseField>
+
+<ResponseField name="error" type="Error | null">
+  Error object if the connection failed, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="send" type="function">
+  Send a realtime event through the WebSocket connection.
+
+  ```typescript
+  (event: AnyRealtimeEvent) => void
+  ```
+</ResponseField>
+
+<ResponseField name="lastEvent" type="AnyRealtimeEvent | null">
+  The most recent event received from the WebSocket.
+</ResponseField>
+
+<ResponseField name="lastMessage" type="AnyRealtimeEvent | null">
+  **Deprecated:** Use `lastEvent` instead. Same as `lastEvent`.
+</ResponseField>
+
+<ResponseField name="subscribe" type="function">
+  Subscribe to WebSocket events with a custom handler. Returns an unsubscribe function.
+
+  ```typescript
+  (handler: (event: AnyRealtimeEvent) => void) => () => void
+  ```
+</ResponseField>
+
+## Realtime Event Types
+
+The `AnyRealtimeEvent` type includes various event types:
+
+- **Connection Events**: `visitorConnected`, `visitorDisconnected`, `userConnected`, `userDisconnected`
+- **Conversation Events**: `conversationCreated`, `conversationUpdated`, `conversationSeen`, `conversationTyping`
+- **Timeline Events**: `timelineItemCreated`, `timelineItemUpdated`, `timelineItemPartUpdated`
+- **AI Agent Events**: `aiAgentProcessingStarted`, `aiAgentDecisionMade`, `aiAgentProcessingProgress`, `aiAgentProcessingCompleted`
+- **Visitor Events**: `visitorIdentified`
+- **And more...**
+
+## Usage Example
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+
+function RealtimeStatus() {
+  const { isConnected, isConnecting, error, lastEvent } = useRealtimeSupport({
+    onEvent: (event) => {
+      console.log('Received event:', event.type, event.payload);
+    },
+  });
+
+  return (
+    <div>
+      <p>
+        Status: {isConnecting ? 'Connecting...' : isConnected ? 'Connected' : 'Disconnected'}
+      </p>
+      {error && <p>Error: {error.message}</p>}
+      {lastEvent && (
+        <p>Last event: {lastEvent.type}</p>
+      )}
+    </div>
+  );
+}
+```
+
+## Handling Specific Event Types
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function MessageListener() {
+  const { subscribe, isConnected } = useRealtimeSupport();
+
+  useEffect(() => {
+    const unsubscribe = subscribe((event) => {
+      if (event.type === 'timelineItemCreated') {
+        console.log('New message:', event.payload.item);
+        // Handle new message
+      }
+      
+      if (event.type === 'conversationTyping') {
+        console.log('Typing indicator:', event.payload.isTyping);
+        // Show/hide typing indicator
+      }
+    });
+
+    return unsubscribe;
+  }, [subscribe]);
+
+  return <div>Connected: {isConnected ? 'Yes' : 'No'}</div>;
+}
+```
+
+## Sending Events
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+
+function TypingIndicator({ conversationId }: { conversationId: string }) {
+  const { send, isConnected } = useRealtimeSupport();
+
+  const sendTypingStatus = (isTyping: boolean) => {
+    if (!isConnected) return;
+
+    send({
+      type: 'conversationTyping',
+      payload: {
+        conversationId,
+        isTyping,
+        websiteId: 'website_id',
+        organizationId: 'org_id',
+        visitorId: 'visitor_id',
+        userId: null,
+        aiAgentId: null,
+      },
+    });
+  };
+
+  return (
+    <input
+      type="text"
+      onFocus={() => sendTypingStatus(true)}
+      onBlur={() => sendTypingStatus(false)}
+      placeholder="Type a message..."
+    />
+  );
+}
+```
+
+## Listening to AI Agent Progress
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+import { useState } from 'react';
+
+function AIProcessingIndicator() {
+  const [aiStatus, setAiStatus] = useState<{
+    phase?: string;
+    message?: string;
+  }>({});
+
+  useRealtimeSupport({
+    onEvent: (event) => {
+      if (event.type === 'aiAgentProcessingStarted') {
+        setAiStatus({ phase: 'started', message: 'AI is thinking...' });
+      }
+      
+      if (event.type === 'aiAgentProcessingProgress') {
+        setAiStatus({
+          phase: event.payload.phase,
+          message: event.payload.message || undefined,
+        });
+      }
+      
+      if (event.type === 'aiAgentProcessingCompleted') {
+        setAiStatus({ phase: 'completed', message: 'AI finished' });
+        setTimeout(() => setAiStatus({}), 3000);
+      }
+    },
+  });
+
+  if (!aiStatus.phase) return null;
+
+  return (
+    <div>
+      <p>AI Status: {aiStatus.phase}</p>
+      {aiStatus.message && <p>{aiStatus.message}</p>}
+    </div>
+  );
+}
+```
+
+## Connection Status Indicator
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+
+function ConnectionIndicator() {
+  const { isConnected, isConnecting, error } = useRealtimeSupport();
+
+  if (error) {
+    return (
+      <div style={{ background: 'red', color: 'white', padding: '5px' }}>
+        Connection Error: {error.message}
+      </div>
+    );
+  }
+
+  if (isConnecting) {
+    return (
+      <div style={{ background: 'yellow', padding: '5px' }}>
+        Connecting...
+      </div>
+    );
+  }
+
+  if (!isConnected) {
+    return (
+      <div style={{ background: 'orange', padding: '5px' }}>
+        Disconnected
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background: 'green', color: 'white', padding: '5px' }}>
+      Connected
+    </div>
+  );
+}
+```
+
+## Live Conversation Updates
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+import { useState } from 'react';
+
+function LiveConversation({ conversationId }: { conversationId: string }) {
+  const [messages, setMessages] = useState<string[]>([]);
+  const [isAgentTyping, setIsAgentTyping] = useState(false);
+
+  useRealtimeSupport({
+    onEvent: (event) => {
+      // New message received
+      if (
+        event.type === 'timelineItemCreated' &&
+        event.payload.conversationId === conversationId
+      ) {
+        const text = event.payload.item.text;
+        if (text) {
+          setMessages((prev) => [...prev, text]);
+        }
+        setIsAgentTyping(false);
+      }
+
+      // Agent is typing
+      if (
+        event.type === 'conversationTyping' &&
+        event.payload.conversationId === conversationId
+      ) {
+        setIsAgentTyping(event.payload.isTyping);
+      }
+    },
+  });
+
+  return (
+    <div>
+      <div>
+        {messages.map((msg, i) => (
+          <div key={i}>{msg}</div>
+        ))}
+      </div>
+      {isAgentTyping && <div>Agent is typing...</div>}
+    </div>
+  );
+}
+```
+
+## Multiple Subscriptions
+
+```tsx
+import { useRealtimeSupport } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function MultipleSubscribers() {
+  const { subscribe } = useRealtimeSupport();
+
+  useEffect(() => {
+    // Subscription 1: Log all events
+    const unsubscribe1 = subscribe((event) => {
+      console.log('[Logger]', event.type);
+    });
+
+    // Subscription 2: Track analytics
+    const unsubscribe2 = subscribe((event) => {
+      if (event.type === 'timelineItemCreated') {
+        // Track analytics
+      }
+    });
+
+    // Subscription 3: Update UI
+    const unsubscribe3 = subscribe((event) => {
+      if (event.type === 'conversationUpdated') {
+        // Update UI
+      }
+    });
+
+    return () => {
+      unsubscribe1();
+      unsubscribe2();
+      unsubscribe3();
+    };
+  }, [subscribe]);
+
+  return <div>Multiple subscribers active</div>;
+}
+```
+
+## Notes
+
+- The hook automatically manages subscription lifecycle with `useEffect`
+- The `onEvent` callback is optional; you can use `subscribe` for more fine-grained control
+- The `lastEvent` field always contains the most recent event received
+- The `lastMessage` field is deprecated; use `lastEvent` instead
+- Connection state is managed globally by the `WebSocketProvider`
+- Events are automatically filtered by the provider based on the visitor's permissions
+- The `send` function will silently fail if the connection is not established
+- Multiple components can use this hook simultaneously and will all receive events

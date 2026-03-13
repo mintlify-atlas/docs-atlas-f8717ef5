@@ -1,0 +1,456 @@
+---
+title: Installation
+description: Complete installation guide for @cossistant/react and @cossistant/next packages
+---
+
+This guide covers everything you need to install and configure Cossistant in your React or Next.js application.
+
+## Package overview
+
+Cossistant provides two npm packages:
+
+<CardGroup cols={2}>
+  <Card title="@cossistant/react" icon="react">
+    **Headless React SDK**
+    
+    For React applications (Vite, Create React App, etc.)
+    
+    Version: 0.1.2
+  </Card>
+  
+  <Card title="@cossistant/next" icon="N">
+    **Next.js SDK**
+    
+    Optimized wrapper for Next.js with SSR support
+    
+    Version: 0.1.2
+  </Card>
+</CardGroup>
+
+## React installation
+
+### Install the package
+
+<CodeGroup>
+  ```bash npm
+  npm install @cossistant/react
+  ```
+
+  ```bash yarn
+  yarn add @cossistant/react
+  ```
+
+  ```bash pnpm
+  pnpm add @cossistant/react
+  ```
+
+  ```bash bun
+  bun add @cossistant/react
+  ```
+</CodeGroup>
+
+### Peer dependencies
+
+The React SDK requires the following peer dependencies:
+
+```json package.json
+{
+  "dependencies": {
+    "react": ">=18 <20",
+    "react-dom": ">=18 <20"
+  }
+}
+```
+
+<Info>
+  **Supported React versions:** 18.x and 19.x
+  
+  React 17 and below are not supported.
+</Info>
+
+### Optional dependencies
+
+<Tabs>
+  <Tab title="TypeScript">
+    TypeScript types are included. If you're using TypeScript, `@types/react` is optional but recommended:
+
+    ```bash
+    npm install --save-dev @types/react @types/react-dom
+    ```
+  </Tab>
+
+  <Tab title="Tailwind CSS">
+    Tailwind CSS v4 is optional and only needed if you want to customize the widget's theme:
+
+    ```bash
+    npm install --save-dev tailwindcss@^4
+    ```
+
+    <Note>
+      The widget works perfectly without Tailwind CSS. Only install it if you plan to customize styles.
+    </Note>
+  </Tab>
+</Tabs>
+
+### CSS import
+
+Add one of these CSS imports to your application:
+
+<CodeGroup>
+  ```tsx Plain CSS (Recommended)
+  import "@cossistant/react/styles.css";
+  ```
+
+  ```tsx Tailwind v4 Source
+  import "@cossistant/react/support.css";
+  ```
+</CodeGroup>
+
+**Import locations:**
+
+<Tabs>
+  <Tab title="Vite">
+    ```tsx main.tsx
+    import React from "react";
+    import ReactDOM from "react-dom/client";
+    import "@cossistant/react/styles.css";
+    import App from "./App";
+
+    ReactDOM.createRoot(document.getElementById("root")!).render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    );
+    ```
+  </Tab>
+
+  <Tab title="Create React App">
+    ```tsx index.tsx
+    import React from "react";
+    import ReactDOM from "react-dom/client";
+    import "@cossistant/react/styles.css";
+    import App from "./App";
+
+    const root = ReactDOM.createRoot(
+      document.getElementById("root") as HTMLElement
+    );
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>
+    );
+    ```
+  </Tab>
+
+  <Tab title="App Component">
+    ```tsx App.tsx
+    import "@cossistant/react/styles.css";
+    import { SupportProvider, Support } from "@cossistant/react";
+
+    export function App() {
+      return (
+        <SupportProvider>
+          <Support />
+        </SupportProvider>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Next.js installation
+
+### Install the package
+
+<CodeGroup>
+  ```bash npm
+  npm install @cossistant/next
+  ```
+
+  ```bash yarn
+  yarn add @cossistant/next
+  ```
+
+  ```bash pnpm
+  pnpm add @cossistant/next
+  ```
+
+  ```bash bun
+  bun add @cossistant/next
+  ```
+</CodeGroup>
+
+### Peer dependencies
+
+The Next.js SDK requires:
+
+```json package.json
+{
+  "dependencies": {
+    "react": ">=18 <20",
+    "react-dom": ">=18 <20",
+    "next": ">=13.5.2 || ^14.0.0 || ^15.0.0 || ^16.0.0"
+  }
+}
+```
+
+<Info>
+  **Supported Next.js versions:** 13.5.2+, 14.x, 15.x, and 16.x
+  
+  The SDK works with both Pages Router and App Router.
+</Info>
+
+### Setup with App Router (Next.js 13+)
+
+<Steps>
+  <Step title="Create a client component">
+    Create a new file for the support widget:
+
+    ```tsx app/components/support-widget.tsx
+    "use client";
+
+    import { SupportProvider, Support } from "@cossistant/next";
+    import "@cossistant/next/styles.css";
+
+    export function SupportWidget() {
+      return (
+        <SupportProvider>
+          <Support />
+        </SupportProvider>
+      );
+    }
+    ```
+
+    <Warning>
+      The `"use client"` directive is required because the widget uses React hooks and browser APIs.
+    </Warning>
+  </Step>
+
+  <Step title="Add to root layout">
+    Import the component in your root layout:
+
+    ```tsx app/layout.tsx
+    import { SupportWidget } from "./components/support-widget";
+
+    export default function RootLayout({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      return (
+        <html lang="en">
+          <body>
+            {children}
+            <SupportWidget />
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Step>
+
+  <Step title="Set environment variable">
+    Add your API key to `.env.local`:
+
+    ```bash .env.local
+    NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_public_key_here
+    ```
+  </Step>
+</Steps>
+
+### Setup with Pages Router (Next.js 12+)
+
+<Steps>
+  <Step title="Update _app.tsx">
+    ```tsx pages/_app.tsx
+    import type { AppProps } from "next/app";
+    import { SupportProvider, Support } from "@cossistant/next";
+    import "@cossistant/next/styles.css";
+
+    export default function App({ Component, pageProps }: AppProps) {
+      return (
+        <SupportProvider>
+          <Component {...pageProps} />
+          <Support />
+        </SupportProvider>
+      );
+    }
+    ```
+  </Step>
+
+  <Step title="Set environment variable">
+    Add your API key to `.env.local`:
+
+    ```bash .env.local
+    NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_public_key_here
+    ```
+  </Step>
+</Steps>
+
+## CSS import options
+
+Cossistant provides two CSS entrypoints to fit different setups:
+
+### Plain CSS (Recommended)
+
+```tsx
+import "@cossistant/react/styles.css";
+// or for Next.js
+import "@cossistant/next/styles.css";
+```
+
+**When to use:**
+- You're not using Tailwind CSS
+- You're using Tailwind v3
+- You want the simplest setup
+- You don't need to customize the widget's theme
+
+**What you get:**
+- Pre-compiled, minified CSS
+- No build dependencies
+- Works in any React environment
+- ~15kb gzipped
+
+### Tailwind v4 Source
+
+```tsx
+import "@cossistant/react/support.css";
+// or for Next.js
+import "@cossistant/next/support.css";
+```
+
+**When to use:**
+- You're using Tailwind CSS v4
+- You want to customize the widget's theme
+- You need design token integration
+
+**What you get:**
+- Access to Tailwind's source styles
+- Full theme customization via Tailwind config
+- Design system integration
+
+<Warning>
+  **Tailwind v3 is not supported**
+  
+  If you're using Tailwind v3, use the plain CSS import instead. Support for Tailwind v4+ only.
+</Warning>
+
+## Package exports
+
+Both packages expose the following exports:
+
+```typescript
+import {
+  // Components
+  SupportProvider,
+  Support,
+  IdentifySupportVisitor,
+  SupportConfig,
+  
+  // Hooks
+  useSupport,
+  useSupportHandle,
+  useSupportEvents,
+  useWebSocket,
+  
+  // Primitives (for custom UIs)
+  Primitives,
+  
+  // Types
+  SupportProps,
+  SupportProviderProps,
+  SupportHandle,
+} from "@cossistant/react";
+// or "@cossistant/next"
+```
+
+For specialized imports:
+
+```typescript
+import { useRealtime } from "@cossistant/react/realtime";
+import { useFeedback } from "@cossistant/react/feedback";
+import { Trigger, Window, Content } from "@cossistant/react/primitives";
+import { Text, useSupportText } from "@cossistant/react/support";
+```
+
+## Verify installation
+
+After installation, verify everything works:
+
+<Steps>
+  <Step title="Start your dev server">
+    ```bash
+    npm run dev
+    ```
+  </Step>
+
+  <Step title="Check for the widget">
+    Look for the floating support button in the bottom corner of your page.
+  </Step>
+
+  <Step title="Open the widget">
+    Click the button to open the support panel. You should see:
+    - A conversation interface
+    - An input field to send messages
+    - Navigation tabs (if configured)
+  </Step>
+
+  <Step title="Check the console">
+    Open browser DevTools. You should see no errors. Look for:
+    ```
+    [Cossistant] Connected to WebSocket
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Module not found: @cossistant/react">
+    **Solutions:**
+    - Run `npm install` again
+    - Delete `node_modules` and `package-lock.json`, then reinstall
+    - Verify the package name is correct (not `cossistant-react`)
+    - Check that the package version in `package.json` matches the latest release
+  </Accordion>
+
+  <Accordion title="CSS styles not loading">
+    **Solutions:**
+    - Verify the CSS import is above other component imports
+    - Check the import path matches your package: `@cossistant/react/styles.css` or `@cossistant/next/styles.css`
+    - Try restarting your dev server
+    - Clear your browser cache
+  </Accordion>
+
+  <Accordion title="Peer dependency warnings">
+    **Solutions:**
+    - Update React to v18 or v19: `npm install react@latest react-dom@latest`
+    - For Next.js, update to v13.5.2 or later: `npm install next@latest`
+    - Use `--legacy-peer-deps` flag if you can't update: `npm install --legacy-peer-deps @cossistant/react`
+  </Accordion>
+
+  <Accordion title="TypeScript errors">
+    **Solutions:**
+    - Install type definitions: `npm install --save-dev @types/react @types/react-dom`
+    - Ensure `tsconfig.json` has `"moduleResolution": "bundler"` or `"node16"`
+    - Update TypeScript to v5+: `npm install --save-dev typescript@latest`
+  </Accordion>
+
+  <Accordion title="Tailwind CSS conflicts">
+    **Solutions:**
+    - If using Tailwind v3, switch to the plain CSS import: `@cossistant/react/styles.css`
+    - Check for CSS class naming conflicts in your Tailwind config
+    - Ensure Tailwind's preflight/reset doesn't override Cossistant styles
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/getting-started/configuration">
+    Learn about all provider props and environment variables
+  </Card>
+  <Card title="Customization" icon="palette" href="/guides/styling-customization">
+    Customize colors, fonts, and positioning
+  </Card>
+</CardGroup>

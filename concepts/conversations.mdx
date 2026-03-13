@@ -1,0 +1,268 @@
+---
+title: Conversations
+description: Understanding conversation lifecycle, messages, and timeline items in Cossistant
+---
+
+# Conversations
+
+Conversations are the core unit of interaction in Cossistant. Each conversation represents a communication thread between a visitor and your team (human agents and/or AI agents).
+
+## What is a Conversation?
+
+A conversation encapsulates the entire interaction history with a visitor, including:
+- **Timeline items** (messages, events, tool calls)
+- **Metadata** (status, priority, sentiment)
+- **Participants** (visitors, team members, AI agents)
+- **Analytics** (resolution time, ratings, timestamps)
+
+<Info>
+Conversations automatically track engagement metrics like first response time, resolution time, and visitor satisfaction ratings.
+</Info>
+
+## Conversation Schema
+
+Conversations follow this TypeScript structure:
+
+```typescript packages/types/src/schemas.ts
+const conversationSchema = z.object({
+  id: z.string(),
+  title: z.string().optional(),
+  status: z.enum(["open", "resolved", "spam"]),
+  priority: z.enum(["low", "normal", "high", "urgent"]),
+  visitorId: z.string(),
+  websiteId: z.string(),
+  organizationId: z.string(),
+  
+  // Sentiment analysis
+  sentiment: z.enum(["positive", "negative", "neutral"]).nullable(),
+  sentimentConfidence: z.number().nullable(),
+  
+  // Feedback
+  visitorRating: z.number().int().min(1).max(5).nullable(),
+  visitorRatingAt: z.string().nullable(),
+  
+  // Timing
+  startedAt: z.string(),
+  firstResponseAt: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+  lastMessageAt: z.string().nullable(),
+  resolutionTime: z.number().nullable(), // in seconds
+  
+  // Timestamps
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable(),
+});
+```
+
+See the database schema for the complete model.
+
+## Conversation Status
+
+Conversations can be in one of three states:
+
+- **`open`** - Active conversation, awaiting response
+- **`resolved`** - Conversation has been completed
+- **`spam`** - Marked as spam (hidden from main inbox)
+
+<Note>
+Both human agents and AI agents can change conversation status based on configured permissions.
+</Note>
+
+## Timeline Items
+
+Timeline items are the individual messages and events within a conversation. They follow the AI SDK v6 pattern:
+
+### Timeline Item Types
+
+```typescript packages/types/src/enums.ts
+export const ConversationTimelineType = {
+  MESSAGE: "message",      // Chat messages
+  EVENT: "event",          // System events (assigned, resolved, etc.)
+  IDENTIFICATION: "identification", // Visitor identified
+  TOOL: "tool",           // AI agent tool invocations
+} as const;
+```
+
+### Timeline Item Structure
+
+```typescript packages/types/src/api/timeline-item.ts
+const timelineItemSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  organizationId: z.string(),
+  
+  type: z.enum(["message", "event", "identification", "tool"]),
+  visibility: z.enum(["public", "private"]),
+  
+  text: z.string().nullable(),
+  parts: z.array(/* AI SDK compatible parts */),
+  
+  // Actor (who created this item)
+  userId: z.string().nullable(),
+  visitorId: z.string().nullable(),
+  aiAgentId: z.string().nullable(),
+  
+  createdAt: z.string(),
+  deletedAt: z.string().nullable(),
+});
+```
+
+### Message Parts
+
+Timeline items use a **parts-based** structure compatible with AI SDK v6. Each part represents a piece of content:
+
+- **`text`** - Plain text content
+- **`reasoning`** - AI chain-of-thought
+- **`tool-*`** - Tool invocations (e.g., `tool-search_knowledge`)
+- **`source-url`** - URL citations
+- **`source-document`** - Document citations
+- **`file`** - File attachments
+- **`image`** - Image attachments
+- **`event`** - System events (Cossistant-specific)
+
+<Tip>
+The parts array allows rich content like images, files, and AI tool results to coexist within a single timeline item.
+</Tip>
+
+## Visibility Levels
+
+Timeline items support two visibility levels:
+
+- **`public`** - Visible to visitors and team members
+- **`private`** - Only visible to team members (internal notes, AI reasoning)
+
+```typescript
+const TimelineItemVisibility = {
+  PUBLIC: "public",
+  PRIVATE: "private",
+} as const;
+```
+
+## AI Agent Integration
+
+Conversations track AI agent activity:
+
+```typescript apps/api/src/db/schema/conversation.ts
+{
+  // AI escalation tracking
+  escalatedAt: timestamp("escalated_at"),
+  escalatedByAiAgentId: ulidReference("escalated_by_ai_agent_id"),
+  escalationReason: text("escalation_reason"),
+  escalationHandledAt: timestamp("escalation_handled_at"),
+  
+  // AI pause control
+  aiPausedUntil: timestamp("ai_paused_until"),
+  
+  // Processing cursor
+  aiAgentLastProcessedMessageId: ulidReference("..."),
+  aiAgentLastProcessedMessageCreatedAt: timestamp("..."),
+}
+```
+
+<Info>
+AI agents use the processing cursor to handle messages in order and avoid duplicate responses.
+</Info>
+
+## Read/Unread Tracking
+
+Conversations track who has seen them using the `conversation_seen` table:
+
+```typescript apps/api/src/db/schema/conversation.ts
+const conversationSeen = pgTable("conversation_seen", {
+  id: ulidPrimaryKey("id"),
+  conversationId: nanoidReference("conversation_id"),
+  
+  // One of these is non-null
+  userId: ulidNullableReference("user_id"),
+  visitorId: ulidNullableReference("visitor_id"),
+  aiAgentId: ulidNullableReference("ai_agent_id"),
+  
+  lastSeenAt: timestamp("last_seen_at"),
+});
+```
+
+## Assignees and Participants
+
+Conversations support:
+
+- **Assignees** - Team members explicitly assigned to the conversation
+- **Participants** - Team members actively involved (can be requested or joined)
+
+```typescript apps/api/src/db/schema/conversation.ts
+export const conversationAssignee = pgTable("conversation_assignee", {
+  conversationId: nanoidReference("conversation_id"),
+  userId: ulidReference("user_id"),
+  assignedByUserId: ulidNullableReference("assigned_by_user_id"),
+  assignedByAiAgentId: ulidNullableReference("assigned_by_ai_agent_id"),
+  assignedAt: timestamp("assigned_at"),
+  unassignedAt: timestamp("unassigned_at"),
+});
+
+export const conversationParticipant = pgTable("conversation_participant", {
+  conversationId: nanoidReference("conversation_id"),
+  userId: ulidReference("user_id"),
+  status: z.enum(["requested", "active", "left", "declined"]),
+  joinedAt: timestamp("joined_at"),
+  leftAt: timestamp("left_at"),
+});
+```
+
+## Creating a Conversation
+
+Conversations are created via the API:
+
+```typescript
+const response = await fetch('/api/v1/conversations', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Website-Id': 'your-website-id',
+    'X-Visitor-Id': 'visitor-id',
+  },
+  body: JSON.stringify({
+    channel: 'widget',
+    defaultTimelineItems: [
+      {
+        type: 'message',
+        text: 'Hello, I need help!',
+        visibility: 'public',
+        parts: [
+          { type: 'text', text: 'Hello, I need help!' }
+        ]
+      }
+    ]
+  })
+});
+```
+
+See TypeScript types for the full schema.
+
+## Conversation Events
+
+System events track conversation lifecycle:
+
+```typescript packages/types/src/enums.ts
+export const ConversationEventType = {
+  ASSIGNED: "assigned",
+  UNASSIGNED: "unassigned",
+  PARTICIPANT_REQUESTED: "participant_requested",
+  PARTICIPANT_JOINED: "participant_joined",
+  PARTICIPANT_LEFT: "participant_left",
+  STATUS_CHANGED: "status_changed",
+  PRIORITY_CHANGED: "priority_changed",
+  RESOLVED: "resolved",
+  REOPENED: "reopened",
+  VISITOR_IDENTIFIED: "visitor_identified",
+  AI_ESCALATED: "ai_escalated",
+  AI_PAUSED: "ai_paused",
+  AI_RESUMED: "ai_resumed",
+} as const;
+```
+
+## Related Concepts
+
+- [Visitors](/concepts/visitors) - Learn about visitor identification and tracking
+- [AI Agents](/concepts/ai-agents) - Understand how AI agents participate in conversations
+- [Realtime](/concepts/realtime) - Real-time synchronization of conversation updates
+- [Feedback System](/concepts/feedback-system) - Collect ratings and feedback on conversations

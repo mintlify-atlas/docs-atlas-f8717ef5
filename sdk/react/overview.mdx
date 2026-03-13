@@ -1,0 +1,202 @@
+---
+title: "React SDK Overview"
+description: "Headless React SDK for building AI-powered support widgets with TypeScript-first hooks and primitives"
+icon: "react"
+---
+
+# React SDK Overview
+
+The `@cossistant/react` package provides a headless React SDK for building customizable support widgets. Built with TypeScript, it offers hooks, primitives, and pre-built components for seamless integration into any React application.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @cossistant/react
+```
+
+```bash yarn
+yarn add @cossistant/react
+```
+
+```bash pnpm
+pnpm add @cossistant/react
+```
+
+```bash bun
+bun add @cossistant/react
+```
+</CodeGroup>
+
+## Package Information
+
+- **Version**: 0.1.2
+- **License**: MIT
+- **Peer Dependencies**: React 18-19, React DOM 18-19
+- **Optional**: TypeScript, Tailwind CSS
+
+## Core Exports
+
+The SDK provides multiple export paths for different use cases:
+
+### Main Exports
+
+```typescript
+import {
+  // Provider
+  SupportProvider,
+  
+  // Components
+  Support,
+  Feedback,
+  IdentifySupportVisitor,
+  SupportConfig,
+  
+  // Hooks
+  useSupport,
+  useSupportHandle,
+  useConversation,
+  useConversations,
+  useSendMessage,
+  useVisitor,
+  useRealtime,
+  useWebSocket,
+} from "@cossistant/react";
+```
+
+### Primitives
+
+```typescript
+import * as Primitives from "@cossistant/react/primitives";
+
+// Individual primitive imports
+import {
+  Button,
+  Trigger,
+  ConversationTimeline,
+  TimelineItem,
+  MultimodalInput,
+  FeedbackRatingSelector,
+} from "@cossistant/react/primitives";
+```
+
+### Specialized Exports
+
+```typescript
+// Support widget
+import { Support } from "@cossistant/react/support";
+
+// Feedback widget
+import { Feedback } from "@cossistant/react/feedback";
+
+// Provider
+import { SupportProvider } from "@cossistant/react/provider";
+
+// Hooks
+import { useSupport, useConversation } from "@cossistant/react/hooks";
+
+// Utilities
+import { cn, formatTimestamp } from "@cossistant/react/utils";
+
+// Realtime
+import { useRealtime, useWebSocket } from "@cossistant/react/realtime";
+```
+
+## CSS Imports
+
+The SDK includes pre-built styles for the support widget:
+
+```typescript
+// Import pre-built styles
+import "@cossistant/react/styles.css";
+
+// Or import source CSS (for Tailwind v4)
+import "@cossistant/react/support.css";
+```
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="TypeScript-First" icon="code">
+    Full type safety with exported types and interfaces for all components and hooks
+  </Card>
+  <Card title="Headless Primitives" icon="cube">
+    Build custom UIs with low-level primitives while maintaining accessibility and behavior
+  </Card>
+  <Card title="Real-Time Updates" icon="bolt">
+    WebSocket-powered real-time messaging with automatic reconnection and event handling
+  </Card>
+  <Card title="Flexible Styling" icon="palette">
+    Use pre-built styles, customize with CSS variables, or build completely custom UIs
+  </Card>
+</CardGroup>
+
+## Architecture
+
+The React SDK is organized into layers:
+
+1. **Provider Layer**: `SupportProvider` manages global state, API connections, and WebSocket
+2. **Component Layer**: Pre-built `Support` and `Feedback` widgets with customization options
+3. **Hooks Layer**: Data fetching and mutation hooks for conversations, messages, and visitors
+4. **Primitives Layer**: Headless UI components for building custom interfaces
+
+## Quick Example
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+
+export default function App() {
+  return (
+    <SupportProvider
+      publicKey={process.env.NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY}
+      apiUrl={process.env.NEXT_PUBLIC_COSSISTANT_API_URL}
+      wsUrl={process.env.NEXT_PUBLIC_COSSISTANT_WS_URL}
+    >
+      <YourApp />
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## TypeScript Support
+
+The SDK is written in TypeScript and exports all types:
+
+```typescript
+import type {
+  SupportProviderProps,
+  SupportProps,
+  Conversation,
+  TimelineItem,
+  Visitor,
+  WebSocketEvent,
+} from "@cossistant/react";
+```
+
+## Browser Compatibility
+
+The SDK supports modern browsers:
+
+- Chrome/Edge (latest)
+- Firefox (latest)
+- Safari 14+
+- Modern mobile browsers
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Provider Setup" icon="plug" href="/sdk/react/provider">
+    Configure the SupportProvider component
+  </Card>
+  <Card title="Support Widget" icon="message" href="/sdk/react/support-widget">
+    Add the pre-built support chat widget
+  </Card>
+  <Card title="Hooks Reference" icon="hook" href="/sdk/hooks/use-conversation">
+    Explore available hooks for data fetching
+  </Card>
+  <Card title="Primitives" icon="shapes" href="/sdk/primitives/overview">
+    Build custom UIs with headless primitives
+  </Card>
+</CardGroup>

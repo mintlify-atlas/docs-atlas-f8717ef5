@@ -1,0 +1,268 @@
+---
+title: Quickstart
+description: Get your Cossistant support widget up and running in minutes
+---
+
+Get started with Cossistant in under 5 minutes. This guide shows you the fastest path from installation to a working AI-powered support widget in your React application.
+
+## Prerequisites
+
+Before you begin, make sure you have:
+
+- A Cossistant account (sign up at [cossistant.com](https://cossistant.com))
+- Your public API key from the dashboard
+- React 18+ or Next.js 13.5+
+- Node.js 16+ installed
+
+## Installation
+
+<Steps>
+  <Step title="Install the package">
+    Choose your preferred package manager:
+
+    <CodeGroup>
+      ```bash npm
+      npm install @cossistant/react
+      ```
+
+      ```bash yarn
+      yarn add @cossistant/react
+      ```
+
+      ```bash pnpm
+      pnpm add @cossistant/react
+      ```
+
+      ```bash bun
+      bun add @cossistant/react
+      ```
+    </CodeGroup>
+
+    <Note>
+      For Next.js applications, use `@cossistant/next` instead:
+      ```bash
+      npm install @cossistant/next
+      ```
+    </Note>
+  </Step>
+
+  <Step title="Set your API key">
+    Add your public API key to your environment variables. The SDK automatically detects it:
+
+    <CodeGroup>
+      ```bash Vite
+      VITE_COSSISTANT_API_KEY=pk_your_public_key_here
+      ```
+
+      ```bash Next.js
+      NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_public_key_here
+      ```
+
+      ```bash Other
+      COSSISTANT_API_KEY=pk_your_public_key_here
+      ```
+    </CodeGroup>
+
+    <Tip>
+      You can also pass the API key directly via the `publicKey` prop on `SupportProvider` if you prefer not to use environment variables.
+    </Tip>
+  </Step>
+
+  <Step title="Import CSS styles">
+    Choose the CSS import that matches your setup:
+
+    <Tabs>
+      <Tab title="Plain CSS (Recommended)">
+        ```tsx
+        import "@cossistant/react/styles.css";
+        ```
+        Works in any React application without requiring Tailwind CSS.
+      </Tab>
+
+      <Tab title="Tailwind v4">
+        ```tsx
+        import "@cossistant/react/support.css";
+        ```
+        Import the source file to enable full theme customization with Tailwind CSS v4.
+      </Tab>
+    </Tabs>
+
+    <Warning>
+      Tailwind v3 is not supported. Use the plain CSS import if you're on Tailwind v3.
+    </Warning>
+  </Step>
+
+  <Step title="Add the widget to your app">
+    Wrap your app with `SupportProvider` and add the `Support` widget:
+
+    ```tsx App.tsx
+    import { SupportProvider, Support } from "@cossistant/react";
+    import "@cossistant/react/styles.css";
+
+    export function App() {
+      return (
+        <SupportProvider>
+          <YourApp />
+          <Support />
+        </SupportProvider>
+      );
+    }
+    ```
+
+    That's it! The support widget is now live on your site.
+  </Step>
+</Steps>
+
+## Your first conversation
+
+Once installed, you'll see a floating support button in the bottom corner of your page. Click it to:
+
+1. Start a new conversation
+2. Send messages to your AI agent
+3. View conversation history
+4. Browse help articles (if configured)
+
+The widget automatically:
+- Creates anonymous visitors
+- Manages WebSocket connections for real-time updates
+- Handles message delivery and read receipts
+- Syncs conversation state across tabs
+
+## Common customizations
+
+### Set default welcome messages
+
+```tsx
+import { SupportProvider, Support, SenderType } from "@cossistant/react";
+
+export function App() {
+  return (
+    <SupportProvider
+      defaultMessages={[
+        {
+          content: "Hi! How can I help you today?",
+          senderType: SenderType.TeamMember,
+        },
+      ]}
+    >
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+### Add quick reply options
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+
+export function App() {
+  return (
+    <SupportProvider
+      quickOptions={[
+        "I need help with billing",
+        "How do I reset my password?",
+        "Talk to a human",
+      ]}
+    >
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+### Control the widget programmatically
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+import { useSupport } from "@cossistant/react";
+
+function HelpButton() {
+  const { open, unreadCount } = useSupport();
+
+  return (
+    <button onClick={open}>
+      Help {unreadCount > 0 && `(${unreadCount})`}
+    </button>
+  );
+}
+
+export function App() {
+  return (
+    <SupportProvider>
+      <HelpButton />
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+### Identify logged-in users
+
+```tsx
+import { SupportProvider, Support, IdentifySupportVisitor } from "@cossistant/react";
+
+export function App({ user }) {
+  return (
+    <SupportProvider>
+      {user && (
+        <IdentifySupportVisitor
+          externalId={user.id}
+          email={user.email}
+          name={user.name}
+          image={user.avatar}
+        />
+      )}
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/getting-started/installation">
+    Learn about peer dependencies, Next.js setup, and CSS options
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/getting-started/configuration">
+    Explore all provider props, widget options, and environment variables
+  </Card>
+  <Card title="Customization" icon="palette" href="/guides/styling-customization">
+    Customize colors, positioning, and appearance
+  </Card>
+  <Card title="Hooks & Primitives" icon="code" href="/sdk/hooks/use-conversation">
+    Build custom UIs with headless hooks and primitives
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Widget doesn't appear">
+    - Verify your API key is correctly set in environment variables
+    - Check that CSS is imported before the component
+    - Ensure `SupportProvider` wraps the `Support` component
+    - Open browser console to check for errors
+  </Accordion>
+
+  <Accordion title="'useSupport must be used within SupportProvider' error">
+    Make sure any component using `useSupport()` is rendered inside the `<SupportProvider>` tree.
+  </Accordion>
+
+  <Accordion title="Styles not loading">
+    - Verify the CSS import path matches your package manager's resolution
+    - Try switching between `styles.css` and `support.css`
+    - Check your bundler configuration (Vite, webpack, etc.)
+  </Accordion>
+
+  <Accordion title="WebSocket connection fails">
+    - Check that your API key is valid and active
+    - Verify no firewall or proxy is blocking WebSocket connections
+    - Ensure `autoConnect` is not set to `false`
+  </Accordion>
+</AccordionGroup>
+
+## Need help?
+
+Join our [community Discord](https://discord.gg/cossistant) or email [support@cossistant.com](mailto:support@cossistant.com) for assistance.

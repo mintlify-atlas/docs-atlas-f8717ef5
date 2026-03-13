@@ -1,0 +1,354 @@
+---
+title: "Feedback Widget"
+description: "Collect user feedback with ratings, comments, and topic selection"
+icon: "star"
+---
+
+# Feedback Widget
+
+The `Feedback` component provides a standalone widget for collecting user feedback with ratings, comments, and topic categorization.
+
+## Import
+
+```tsx
+import { Feedback } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+```
+
+## Basic Usage
+
+```tsx
+import { SupportProvider, Feedback } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+
+export default function App() {
+  return (
+    <SupportProvider publicKey="pk_live_...">
+      <YourApp />
+      <Feedback />
+    </SupportProvider>
+  );
+}
+```
+
+## Props
+
+<ParamField path="trigger" type="'conversation_resolved' | 'churn' | 'nps' | 'custom'" default="custom">
+  The trigger type for this feedback request
+</ParamField>
+
+<ParamField path="conversationId" type="string">
+  Optional conversation ID to link feedback to a specific conversation
+</ParamField>
+
+<ParamField path="topics" type="string[]">
+  Available topics for categorizing feedback
+</ParamField>
+
+<ParamField path="requireRating" type="boolean" default={false}>
+  Whether a rating is required before submission
+</ParamField>
+
+<ParamField path="requireComment" type="boolean" default={false}>
+  Whether a comment is required before submission
+</ParamField>
+
+<ParamField path="onSubmit" type="(feedback: Feedback) => void">
+  Callback when feedback is submitted
+</ParamField>
+
+<ParamField path="onCancel" type="() => void">
+  Callback when feedback is cancelled
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS class for the widget container
+</ParamField>
+
+<ParamField path="theme" type="'light' | 'dark' | 'system'" default="system">
+  Color theme for the widget
+</ParamField>
+
+## Examples
+
+### Basic Feedback Widget
+
+```tsx
+<Feedback
+  topics={["Bug Report", "Feature Request", "General Feedback"]}
+  onSubmit={(feedback) => {
+    console.log("Feedback submitted:", feedback);
+  }}
+/>
+```
+
+### Post-Conversation Feedback
+
+```tsx
+import { Feedback } from "@cossistant/react";
+
+function ConversationFeedback({ conversationId }: { conversationId: string }) {
+  return (
+    <Feedback
+      trigger="conversation_resolved"
+      conversationId={conversationId}
+      topics={["Helpful", "Fast Response", "Solved My Issue", "Poor Experience"]}
+      requireRating={true}
+      onSubmit={(feedback) => {
+        console.log("Conversation feedback:", feedback);
+      }}
+    />
+  );
+}
+```
+
+### NPS Survey
+
+```tsx
+<Feedback
+  trigger="nps"
+  topics={[
+    "Very Likely (9-10)",
+    "Likely (7-8)",
+    "Neutral (5-6)",
+    "Unlikely (3-4)",
+    "Very Unlikely (0-2)",
+  ]}
+  requireRating={true}
+  requireComment={true}
+  onSubmit={(feedback) => {
+    // Track NPS score
+    const npsScore = feedback.rating || 0;
+    console.log("NPS Score:", npsScore);
+  }}
+/>
+```
+
+### Churn Feedback
+
+```tsx
+function ChurnSurvey() {
+  return (
+    <Feedback
+      trigger="churn"
+      topics={[
+        "Too Expensive",
+        "Missing Features",
+        "Found Alternative",
+        "No Longer Needed",
+        "Poor Support",
+        "Other",
+      ]}
+      requireRating={true}
+      requireComment={true}
+      onSubmit={async (feedback) => {
+        // Save feedback and track churn reason
+        await fetch("/api/track-churn", {
+          method: "POST",
+          body: JSON.stringify(feedback),
+        });
+      }}
+    />
+  );
+}
+```
+
+### Custom Styled Widget
+
+```tsx
+<Feedback
+  className="my-feedback-widget"
+  theme="dark"
+  topics={["Excellent", "Good", "Fair", "Poor"]}
+/>
+```
+
+## Component Structure
+
+The Feedback widget includes:
+
+```
+Feedback
+├── Rating Selector (1-5 stars)
+├── Topic Select (dropdown)
+├── Comment Input (textarea)
+└── Submit Button
+```
+
+## Using Individual Components
+
+You can also use individual feedback components for custom layouts:
+
+```tsx
+import {
+  FeedbackRatingSelector,
+  FeedbackTopicSelect,
+  FeedbackCommentInput,
+} from "@cossistant/react/primitives";
+
+function CustomFeedbackForm() {
+  const [rating, setRating] = useState(0);
+  const [topic, setTopic] = useState("");
+  const [comment, setComment] = useState("");
+
+  const handleSubmit = async () => {
+    await fetch("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({ rating, topic, comment }),
+    });
+  };
+
+  return (
+    <div>
+      <h2>How was your experience?</h2>
+      
+      <FeedbackRatingSelector
+        value={rating}
+        onChange={setRating}
+      />
+      
+      <FeedbackTopicSelect
+        topics={["Support", "Billing", "Technical", "Other"]}
+        value={topic}
+        onChange={setTopic}
+      />
+      
+      <FeedbackCommentInput
+        value={comment}
+        onChange={setComment}
+        placeholder="Tell us more..."
+      />
+      
+      <button onClick={handleSubmit}>
+        Submit Feedback
+      </button>
+    </div>
+  );
+}
+```
+
+## Feedback Data Structure
+
+The submitted feedback object has the following structure:
+
+```typescript
+interface Feedback {
+  id: string;
+  rating: number; // 1-5
+  topic?: string;
+  comment?: string;
+  trigger: "conversation_resolved" | "churn" | "nps" | "custom";
+  conversationId?: string;
+  visitorId: string;
+  contactId?: string;
+  createdAt: string;
+}
+```
+
+## Styling with CSS Variables
+
+Customize the feedback widget appearance:
+
+```css
+.cossistant-feedback {
+  /* Colors */
+  --feedback-primary: #649cfc;
+  --feedback-background: #ffffff;
+  --feedback-text: #111111;
+  --feedback-star-color: #fbbf24;
+  
+  /* Sizes */
+  --feedback-star-size: 32px;
+  --feedback-border-radius: 8px;
+  
+  /* Spacing */
+  --feedback-padding: 24px;
+  --feedback-gap: 16px;
+}
+```
+
+## Accessibility
+
+The Feedback widget includes:
+
+- Keyboard navigation for rating selection
+- ARIA labels for screen readers
+- Focus indicators
+- Proper form semantics
+- Error messaging for required fields
+
+## Analytics Integration
+
+Track feedback submissions:
+
+```tsx
+<Feedback
+  onSubmit={(feedback) => {
+    // Google Analytics
+    window.gtag?.("event", "feedback_submitted", {
+      rating: feedback.rating,
+      topic: feedback.topic,
+      trigger: feedback.trigger,
+    });
+
+    // Mixpanel
+    window.mixpanel?.track("Feedback Submitted", {
+      rating: feedback.rating,
+      topic: feedback.topic,
+    });
+
+    // Custom analytics
+    fetch("/api/analytics/feedback", {
+      method: "POST",
+      body: JSON.stringify(feedback),
+    });
+  }}
+/>
+```
+
+## Best Practices
+
+<Tip>
+Use specific topics relevant to your product to get more actionable feedback. Avoid generic topics like "Good" or "Bad".
+</Tip>
+
+<Note>
+For NPS surveys, map the 5-star rating to a 0-10 scale: (rating - 1) * 2.5
+</Note>
+
+<Warning>
+Always handle feedback submissions gracefully. Show a success message and close the widget after submission.
+</Warning>
+
+## TypeScript
+
+```tsx
+import type { FeedbackProps, Feedback as FeedbackType } from "@cossistant/react";
+
+const config: FeedbackProps = {
+  trigger: "conversation_resolved",
+  topics: ["Helpful", "Fast", "Friendly"],
+  onSubmit: (feedback: FeedbackType) => {
+    console.log(feedback.rating);
+  },
+};
+
+<Feedback {...config} />
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Support Widget" icon="message" href="/sdk/react/support-widget">
+    Pre-built chat support widget
+  </Card>
+  <Card title="Feedback System" icon="star-half" href="/concepts/feedback-system">
+    Learn about feedback concepts
+  </Card>
+  <Card title="Feedback Components" icon="shapes" href="/sdk/components/feedback-controls">
+    Individual feedback primitives
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/endpoints/feedback">
+    Feedback API endpoints
+  </Card>
+</CardGroup>

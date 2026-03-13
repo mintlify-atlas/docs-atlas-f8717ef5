@@ -1,0 +1,152 @@
+---
+title: useConversation
+description: Load and cache a single conversation by ID
+---
+
+The `useConversation` hook loads and caches a single conversation identified by `conversationId`. It keeps the conversations store hydrated, exposes a derived loading state that respects cached data, and provides a `refetch` helper to manually refresh the thread.
+
+## Signature
+
+```typescript
+function useConversation(
+  conversationId: string | null,
+  options?: UseConversationOptions
+): UseConversationResult
+```
+
+## Parameters
+
+<ParamField path="conversationId" type="string | null" required>
+  The conversation ID to retrieve. When `null`, the hook skips requests and returns `null` data.
+</ParamField>
+
+<ParamField path="options" type="UseConversationOptions">
+  Additional react-query style controls for the request.
+
+  <Expandable title="properties">
+    <ParamField path="enabled" type="boolean" default="true">
+      Whether to enable the query. Set to `false` to pause fetching.
+    </ParamField>
+
+    <ParamField path="refetchInterval" type="number | false" default="false">
+      Interval in milliseconds for automatic refetching. Set to `false` to disable.
+    </ParamField>
+
+    <ParamField path="refetchOnWindowFocus" type="boolean" default="false">
+      Whether to refetch when the window regains focus.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Value
+
+<ResponseField name="conversation" type="Conversation | null">
+  The conversation object, or `null` if not found or conversationId is null.
+</ResponseField>
+
+<ResponseField name="isLoading" type="boolean">
+  Loading state that respects cached data. Returns `false` if conversation is already cached.
+</ResponseField>
+
+<ResponseField name="error" type="Error | null">
+  Error object if the request failed, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="refetch" type="function">
+  Function to manually refetch the conversation.
+
+  ```typescript
+  (args?: GetConversationRequest) => Promise<GetConversationResponse | undefined>
+  ```
+</ResponseField>
+
+## Usage Example
+
+```tsx
+import { useConversation } from '@cossistant/react';
+
+function ConversationView({ conversationId }: { conversationId: string }) {
+  const { conversation, isLoading, error, refetch } = useConversation(
+    conversationId,
+    {
+      refetchOnWindowFocus: true,
+      // Optionally poll for updates every 30 seconds
+      // refetchInterval: 30000,
+    }
+  );
+
+  if (isLoading) {
+    return <div>Loading conversation...</div>;
+  }
+
+  if (error) {
+    return <div>Error: {error.message}</div>;
+  }
+
+  if (!conversation) {
+    return <div>Conversation not found</div>;
+  }
+
+  return (
+    <div>
+      <h2>{conversation.title || 'Untitled Conversation'}</h2>
+      <p>Status: {conversation.status}</p>
+      <button onClick={() => refetch()}>
+        Refresh
+      </button>
+    </div>
+  );
+}
+```
+
+## Conditional Fetching
+
+You can use the `enabled` option to conditionally fetch:
+
+```tsx
+function ConditionalConversation() {
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const conversationId = 'conv_123';
+
+  const { conversation, isLoading } = useConversation(
+    conversationId,
+    { enabled: shouldLoad }
+  );
+
+  return (
+    <div>
+      <button onClick={() => setShouldLoad(true)}>
+        Load Conversation
+      </button>
+      {isLoading && <p>Loading...</p>}
+      {conversation && <p>{conversation.title}</p>}
+    </div>
+  );
+}
+```
+
+## Error Handling
+
+```tsx
+function ConversationWithErrorHandling({ conversationId }: { conversationId: string }) {
+  const { conversation, error, refetch } = useConversation(conversationId);
+
+  if (error) {
+    return (
+      <div>
+        <p>Failed to load conversation: {error.message}</p>
+        <button onClick={() => refetch()}>Try Again</button>
+      </div>
+    );
+  }
+
+  return <div>{/* Render conversation */}</div>;
+}
+```
+
+## Notes
+
+- The hook automatically caches conversation data in the store
+- When `conversationId` is `null`, the hook returns `null` conversation without making requests
+- The `isLoading` state is `false` if the conversation is already cached, even during background refetches
+- The hook only refetches on mount if the conversation is not already in the cache

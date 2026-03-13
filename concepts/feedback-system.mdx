@@ -1,0 +1,412 @@
+---
+title: Feedback System
+description: Understanding ratings, comments, and feedback collection in Cossistant
+---
+
+# Feedback System
+
+The feedback system allows you to collect ratings, comments, and structured feedback from visitors. Feedback can be tied to conversations or collected independently for product insights, churn analysis, and NPS surveys.
+
+## What is Feedback?
+
+Feedback represents structured or unstructured input from visitors about their experience. It includes:
+
+- **Ratings** (1-5 scale)
+- **Topics** (structured categories)
+- **Comments** (free-form text)
+- **Trigger context** (what prompted the feedback)
+
+<Info>
+Feedback can be tied to conversations (post-support) or collected independently (product feedback, churn surveys, NPS).
+</Info>
+
+## Feedback Schema
+
+```typescript packages/types/src/api/feedback.ts
+const feedbackSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  websiteId: z.string(),
+  
+  // Optional conversation link
+  conversationId: z.string().nullable(),
+  
+  // Who submitted
+  visitorId: z.string().nullable(),
+  contactId: z.string().nullable(),
+  
+  // Feedback data
+  rating: z.number().int().min(1).max(5),
+  topic: z.string().nullable(),
+  comment: z.string().nullable(),
+  
+  // Context
+  trigger: z.string().nullable(),
+  source: z.string().default("widget"),
+  
+  // Timestamps
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+```
+
+See the database schema for implementation details.
+
+## Feedback Types
+
+Feedback can be collected in different contexts:
+
+### 1. Conversation Feedback
+
+Collected after a support conversation:
+
+```typescript
+{
+  conversationId: "abc123",
+  rating: 5,
+  comment: "Very helpful, resolved my issue quickly!",
+  trigger: "conversation_resolved",
+  source: "widget",
+}
+```
+
+### 2. Product Feedback
+
+General feedback about your product:
+
+```typescript
+{
+  conversationId: null,
+  rating: 4,
+  topic: "feature_request",
+  comment: "Would love to see dark mode!",
+  trigger: "product_feedback",
+  source: "widget",
+}
+```
+
+### 3. Churn Feedback
+
+Collected when users cancel or downgrade:
+
+```typescript
+{
+  conversationId: null,
+  rating: 2,
+  topic: "too_expensive",
+  comment: "Great product but out of my budget",
+  trigger: "churn",
+  source: "api",
+}
+```
+
+### 4. NPS Surveys
+
+Net Promoter Score surveys:
+
+```typescript
+{
+  conversationId: null,
+  rating: 9, // 0-10 scale mapped to 1-5
+  comment: "Best support tool I've used!",
+  trigger: "nps_survey",
+  source: "email",
+}
+```
+
+<Note>
+The `trigger` field categorizes what prompted the feedback, enabling analysis by context.
+</Note>
+
+## Rating Scale
+
+Feedback uses a **1-5 rating scale**:
+
+- **5** - Excellent
+- **4** - Good
+- **3** - Okay
+- **2** - Poor
+- **1** - Very poor
+
+```typescript packages/types/src/api/feedback.ts
+{
+  rating: z.number().int().min(1).max(5),
+}
+```
+
+<Info>
+For NPS surveys (0-10 scale), map the score: 0-6 → 1-2, 7-8 → 3-4, 9-10 → 5.
+</Info>
+
+## Topics
+
+Topics provide structured categorization:
+
+```typescript
+// Common topics for product feedback
+const feedbackTopics = [
+  "feature_request",
+  "bug_report",
+  "performance",
+  "user_experience",
+  "pricing",
+  "documentation",
+];
+
+// Common topics for churn feedback
+const churnTopics = [
+  "too_expensive",
+  "missing_features",
+  "switching_to_competitor",
+  "no_longer_needed",
+  "poor_support",
+  "technical_issues",
+];
+```
+
+<Tip>
+Use topics to enable filtering and analytics on feedback themes.
+</Tip>
+
+## Triggers
+
+Triggers indicate what prompted the feedback:
+
+```typescript apps/api/src/db/schema/feedback.ts
+{
+  trigger: text("trigger"), // e.g., "churn", "conversation_resolved", "nps_survey"
+}
+```
+
+### Common Triggers
+
+- **`conversation_resolved`** - After support conversation
+- **`churn`** - User cancelling/downgrading
+- **`upgrade`** - User upgrading plan
+- **`downgrade`** - User downgrading plan
+- **`nps_survey`** - Net Promoter Score campaign
+- **`product_feedback`** - General product input
+- **`feature_launch`** - Feedback on new features
+
+Custom triggers can be defined for your specific use cases.
+
+## Sources
+
+Feedback can come from multiple channels:
+
+```typescript
+{
+  source: z.string().default("widget"),
+}
+```
+
+- **`widget`** - Collected via the Cossistant widget
+- **`api`** - Submitted via API (e.g., in-app prompts)
+- **`email`** - Email survey responses
+- **`dashboard`** - Manual entry by team members
+
+## Submitting Feedback
+
+Feedback can be submitted via the API:
+
+```typescript packages/types/src/api/feedback.ts
+const submitFeedbackRequestSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  topic: z.string().optional(),
+  comment: z.string().optional(),
+  trigger: z.string().optional(),
+  source: z.string().default("widget"),
+  conversationId: z.string().optional(),
+  visitorId: z.string().optional(),
+  contactId: z.string().optional(),
+});
+```
+
+### Example: Submit Conversation Feedback
+
+```typescript
+const response = await fetch('/api/v1/feedback', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Website-Id': 'your-website-id',
+    'X-Visitor-Id': 'visitor-id',
+  },
+  body: JSON.stringify({
+    conversationId: 'abc123',
+    rating: 5,
+    comment: 'Excellent support!',
+    trigger: 'conversation_resolved',
+    source: 'widget',
+  })
+});
+```
+
+### Example: Submit Churn Feedback
+
+```typescript
+const response = await fetch('/api/v1/feedback', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer your-api-key',
+  },
+  body: JSON.stringify({
+    visitorId: '01JG00000000000',
+    rating: 2,
+    topic: 'too_expensive',
+    comment: 'Switching to a cheaper alternative',
+    trigger: 'churn',
+    source: 'api',
+  })
+});
+```
+
+## Listing Feedback
+
+Retrieve feedback with filtering:
+
+```typescript packages/types/src/api/feedback.ts
+const listFeedbackRequestSchema = z.object({
+  trigger: z.string().optional(),
+  source: z.string().optional(),
+  conversationId: z.string().optional(),
+  visitorId: z.string().optional(),
+  page: z.coerce.number().min(1).default(1),
+  limit: z.coerce.number().min(1).max(100).default(20),
+});
+```
+
+### Example: Get All Churn Feedback
+
+```typescript
+const response = await fetch(
+  '/api/v1/feedback?trigger=churn&limit=50',
+  {
+    headers: {
+      'Authorization': 'Bearer your-api-key',
+    }
+  }
+);
+
+const { feedback, pagination } = await response.json();
+```
+
+## Conversation Ratings
+
+Conversations can have ratings directly on the conversation record:
+
+```typescript apps/api/src/db/schema/conversation.ts
+{
+  visitorRating: integer("visitor_rating"), // 1-5 scale
+  visitorRatingAt: timestamp("visitor_rating_at"),
+}
+```
+
+This is synchronized with feedback records when `conversationId` is present.
+
+<Info>
+Conversation ratings appear in analytics and can trigger automations.
+</Info>
+
+## Analytics Use Cases
+
+Feedback data enables powerful analytics:
+
+### 1. Support Quality Metrics
+
+```sql
+SELECT 
+  AVG(rating) as avg_rating,
+  COUNT(*) as total_feedback
+FROM feedback
+WHERE trigger = 'conversation_resolved'
+  AND created_at > NOW() - INTERVAL '30 days';
+```
+
+### 2. Churn Analysis
+
+```sql
+SELECT 
+  topic,
+  COUNT(*) as count,
+  AVG(rating) as avg_rating
+FROM feedback
+WHERE trigger = 'churn'
+GROUP BY topic
+ORDER BY count DESC;
+```
+
+### 3. NPS Calculation
+
+```sql
+SELECT 
+  COUNT(CASE WHEN rating >= 4 THEN 1 END) * 100.0 / COUNT(*) as promoter_pct,
+  COUNT(CASE WHEN rating <= 2 THEN 1 END) * 100.0 / COUNT(*) as detractor_pct
+FROM feedback
+WHERE trigger = 'nps_survey';
+```
+
+### 4. Feature Requests
+
+```sql
+SELECT 
+  comment,
+  rating,
+  created_at
+FROM feedback
+WHERE topic = 'feature_request'
+ORDER BY created_at DESC;
+```
+
+## Visitor vs Contact Association
+
+Feedback can be associated with:
+
+- **`visitorId`** - Links to anonymous or identified visitor
+- **`contactId`** - Links to identified contact (if visitor is identified)
+
+```typescript apps/api/src/db/schema/feedback.ts
+{
+  visitorId: ulidNullableReference("visitor_id"),
+  contactId: ulidNullableReference("contact_id"),
+}
+```
+
+<Note>
+When a visitor is identified, both `visitorId` and `contactId` are populated for comprehensive tracking.
+</Note>
+
+## Feedback in the Widget
+
+The widget can prompt for feedback automatically:
+
+```typescript
+// After conversation is resolved
+cossistant.on('conversation:resolved', () => {
+  cossistant.requestFeedback({
+    rating: true,
+    comment: true,
+    topics: ['helpful', 'unclear', 'too_slow'],
+  });
+});
+```
+
+## Soft Deletion
+
+Feedback supports soft deletion:
+
+```typescript apps/api/src/db/schema/feedback.ts
+{
+  deletedAt: timestamp("deleted_at"),
+}
+```
+
+Deleted feedback is excluded from analytics but preserved for audit trails.
+
+## Related Concepts
+
+- [Conversations](/concepts/conversations) - Feedback can be tied to conversations
+- [Visitors](/concepts/visitors) - Feedback is associated with visitors and contacts
+- [AI Agents](/concepts/ai-agents) - AI responses can be rated via feedback
+- [Realtime](/concepts/realtime) - Real-time feedback submission events

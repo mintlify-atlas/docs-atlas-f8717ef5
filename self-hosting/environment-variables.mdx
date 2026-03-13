@@ -1,0 +1,590 @@
+---
+title: Environment Variables
+description: Complete reference for all Cossistant environment variables
+---
+
+## Overview
+
+Cossistant uses environment variables for configuration. Copy `.env.example` to `.env` and configure the values for your deployment.
+
+```bash
+cp .env.example .env
+```
+
+<Warning>
+  Never commit `.env` files to version control. Keep sensitive credentials secure.
+</Warning>
+
+## Required Variables
+
+These variables are required for Cossistant to function:
+
+### Database Configuration
+
+<ParamField path="DATABASE_HOST" type="string" required>
+  PostgreSQL server hostname
+  
+  **Default**: `localhost`  
+  **Docker**: `postgres` (service name)
+  
+  ```bash
+  DATABASE_HOST=localhost
+  ```
+</ParamField>
+
+<ParamField path="DATABASE_PORT" type="number" required>
+  PostgreSQL server port
+  
+  **Default**: `5432`
+  
+  ```bash
+  DATABASE_PORT=5432
+  ```
+</ParamField>
+
+<ParamField path="DATABASE_USERNAME" type="string" required>
+  PostgreSQL username
+  
+  ```bash
+  DATABASE_USERNAME=postgres
+  ```
+</ParamField>
+
+<ParamField path="DATABASE_PASSWORD" type="string" required>
+  PostgreSQL password
+  
+  <Warning>
+    Use a strong password in production. Avoid default passwords.
+  </Warning>
+  
+  ```bash
+  DATABASE_PASSWORD=your_secure_password
+  ```
+</ParamField>
+
+<ParamField path="DATABASE_NAME" type="string" required>
+  PostgreSQL database name
+  
+  **Default**: `cossistant`
+  
+  ```bash
+  DATABASE_NAME=cossistant
+  ```
+</ParamField>
+
+### Authentication
+
+<ParamField path="BETTER_AUTH_URL" type="string" required>
+  Base URL for authentication endpoints
+  
+  **Development**: `http://localhost:8787`  
+  **Production**: Your API domain
+  
+  ```bash
+  BETTER_AUTH_URL=http://localhost:8787
+  ```
+</ParamField>
+
+<ParamField path="BETTER_AUTH_SECRET" type="string" required>
+  Secret key for Better Auth session encryption
+  
+  <Warning>
+    Generate a strong random secret. Use at least 32 characters.
+  </Warning>
+  
+  **Generate**: `openssl rand -base64 32`
+  
+  ```bash
+  BETTER_AUTH_SECRET=your_random_secret_here
+  ```
+</ParamField>
+
+### API Configuration
+
+<ParamField path="API_KEY_SECRET" type="string" required>
+  Secret key for API key signing and validation
+  
+  **Generate**: `openssl rand -base64 32`
+  
+  ```bash
+  API_KEY_SECRET=your_api_key_secret
+  ```
+</ParamField>
+
+<ParamField path="PUBLIC_APP_URL" type="string" required>
+  Public URL of your frontend application
+  
+  Used for CORS, redirects, and email links.
+  
+  **Development**: `http://localhost:3000`  
+  **Production**: Your app domain
+  
+  ```bash
+  PUBLIC_APP_URL=http://localhost:3000
+  ```
+</ParamField>
+
+### Redis Cache
+
+<ParamField path="REDIS_URL" type="string" required>
+  Redis connection URL
+  
+  **Development**: `http://localhost:8079` or `redis://localhost:6379`  
+  **Docker**: `redis://redis:6379`
+  
+  ```bash
+  REDIS_URL=redis://localhost:6379
+  ```
+</ParamField>
+
+## OAuth Providers
+
+Enable social authentication with OAuth providers:
+
+### Google OAuth
+
+<ParamField path="GOOGLE_CLIENT_ID" type="string">
+  Google OAuth 2.0 client ID
+  
+  Get from [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+  
+  ```bash
+  GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+  ```
+</ParamField>
+
+<ParamField path="GOOGLE_CLIENT_SECRET" type="string">
+  Google OAuth 2.0 client secret
+  
+  ```bash
+  GOOGLE_CLIENT_SECRET=your_google_client_secret
+  ```
+</ParamField>
+
+### GitHub OAuth
+
+<ParamField path="GITHUB_CLIENT_ID" type="string">
+  GitHub OAuth app client ID
+  
+  Get from [GitHub Developer Settings](https://github.com/settings/developers)
+  
+  ```bash
+  GITHUB_CLIENT_ID=your_github_client_id
+  ```
+</ParamField>
+
+<ParamField path="GITHUB_CLIENT_SECRET" type="string">
+  GitHub OAuth app client secret
+  
+  ```bash
+  GITHUB_CLIENT_SECRET=your_github_client_secret
+  ```
+</ParamField>
+
+<Note>
+  OAuth providers are optional. Users can still register with email/password if OAuth is not configured.
+</Note>
+
+## Email Service (Resend)
+
+<ParamField path="RESEND_API_KEY" type="string">
+  Resend API key for sending transactional emails
+  
+  Get from [Resend Dashboard](https://resend.com/api-keys)
+  
+  ```bash
+  RESEND_API_KEY=re_your_resend_api_key
+  ```
+</ParamField>
+
+<ParamField path="RESEND_AUDIENCE_ID" type="string">
+  Resend audience ID for managing email lists
+  
+  ```bash
+  RESEND_AUDIENCE_ID=your_audience_id
+  ```
+</ParamField>
+
+<Note>
+  Without an email service, features like password reset and email notifications will be disabled.
+</Note>
+
+## Queue Service (QStash)
+
+<ParamField path="QSTASH_URL" type="string">
+  QStash API endpoint
+  
+  **Default**: `https://qstash.upstash.io/v2`
+  
+  ```bash
+  QSTASH_URL=https://qstash.upstash.io/v2
+  ```
+</ParamField>
+
+<ParamField path="QSTASH_TOKEN" type="string">
+  QStash authentication token
+  
+  Get from [Upstash Console](https://console.upstash.com/qstash)
+  
+  ```bash
+  QSTASH_TOKEN=your_qstash_token
+  ```
+</ParamField>
+
+<ParamField path="QSTASH_CURRENT_SIGNING_KEY" type="string">
+  Current QStash signing key for request verification
+  
+  ```bash
+  QSTASH_CURRENT_SIGNING_KEY=your_current_signing_key
+  ```
+</ParamField>
+
+<ParamField path="QSTASH_NEXT_SIGNING_KEY" type="string">
+  Next QStash signing key for key rotation
+  
+  ```bash
+  QSTASH_NEXT_SIGNING_KEY=your_next_signing_key
+  ```
+</ParamField>
+
+<Note>
+  QStash is used for background job processing. You can use alternative queue systems like BullMQ or custom implementations.
+</Note>
+
+## File Storage (S3)
+
+S3-compatible storage for file uploads and media:
+
+<ParamField path="S3_BUCKET_NAME" type="string">
+  S3 bucket name
+  
+  ```bash
+  S3_BUCKET_NAME=cossistant-uploads
+  ```
+</ParamField>
+
+<ParamField path="S3_REGION" type="string">
+  AWS region for S3 bucket
+  
+  **Example**: `us-east-1`, `eu-west-1`
+  
+  ```bash
+  S3_REGION=us-east-1
+  ```
+</ParamField>
+
+<ParamField path="S3_ACCESS_KEY_ID" type="string">
+  AWS access key ID or S3-compatible access key
+  
+  ```bash
+  S3_ACCESS_KEY_ID=your_access_key_id
+  ```
+</ParamField>
+
+<ParamField path="S3_SECRET_ACCESS_KEY" type="string">
+  AWS secret access key or S3-compatible secret key
+  
+  ```bash
+  S3_SECRET_ACCESS_KEY=your_secret_access_key
+  ```
+</ParamField>
+
+<ParamField path="S3_ENDPOINT" type="string">
+  Custom S3 endpoint for S3-compatible services
+  
+  **AWS S3**: Leave empty  
+  **MinIO**: `http://minio:9000`  
+  **DigitalOcean Spaces**: `https://nyc3.digitaloceanspaces.com`
+  
+  ```bash
+  S3_ENDPOINT=
+  ```
+</ParamField>
+
+<ParamField path="S3_FORCE_PATH_STYLE" type="boolean">
+  Use path-style URLs instead of virtual-hosted-style
+  
+  **AWS S3**: `false`  
+  **MinIO**: `true`
+  
+  ```bash
+  S3_FORCE_PATH_STYLE=false
+  ```
+</ParamField>
+
+<ParamField path="S3_SIGNED_URL_EXPIRATION_SECONDS" type="number">
+  Expiration time for signed URLs in seconds
+  
+  **Default**: `900` (15 minutes)
+  
+  ```bash
+  S3_SIGNED_URL_EXPIRATION_SECONDS=900
+  ```
+</ParamField>
+
+<ParamField path="S3_PUBLIC_BASE_URL" type="string">
+  Public base URL for accessing uploaded files
+  
+  Optional. Use if you have a custom domain for your S3 bucket.
+  
+  ```bash
+  S3_PUBLIC_BASE_URL=https://cdn.example.com
+  ```
+</ParamField>
+
+<ParamField path="S3_CDN_BASE_URL" type="string">
+  CDN base URL for serving files through a CDN
+  
+  Optional. Use if you have a CDN in front of your S3 bucket.
+  
+  ```bash
+  S3_CDN_BASE_URL=https://cdn.example.com
+  ```
+</ParamField>
+
+<Note>
+  File upload features require S3 configuration. Without it, users cannot upload files or images.
+</Note>
+
+## Analytics (Tinybird)
+
+<ParamField path="TINYBIRD_HOST" type="string">
+  Tinybird API host
+  
+  **Local development**: `http://localhost:7181`  
+  **Production**: `https://api.tinybird.co`
+  
+  ```bash
+  TINYBIRD_HOST=http://localhost:7181
+  ```
+</ParamField>
+
+<ParamField path="TINYBIRD_TOKEN" type="string">
+  Tinybird authentication token
+  
+  **Local**: `admin` (for `tb dev`)  
+  **Production**: Get from Tinybird dashboard
+  
+  ```bash
+  TINYBIRD_TOKEN=
+  ```
+</ParamField>
+
+<ParamField path="TINYBIRD_SIGNING_KEY" type="string">
+  Tinybird workspace admin token for JWT signing
+  
+  Must be the workspace admin token, not your personal token.
+  
+  ```bash
+  TINYBIRD_SIGNING_KEY=
+  ```
+</ParamField>
+
+<ParamField path="TINYBIRD_WORKSPACE" type="string">
+  Tinybird workspace name
+  
+  ```bash
+  TINYBIRD_WORKSPACE=
+  ```
+</ParamField>
+
+<Note>
+  Tinybird is optional and used for real-time analytics dashboards. The app works without it, but analytics features will be disabled.
+</Note>
+
+## Public Keys
+
+<ParamField path="NEXT_PUBLIC_COSSISTANT_API_KEY" type="string">
+  Public API key for client-side SDK initialization
+  
+  Generate this in your dashboard after setup.
+  
+  ```bash
+  NEXT_PUBLIC_COSSISTANT_API_KEY=pk_test_your_public_key
+  ```
+</ParamField>
+
+## Environment Settings
+
+<ParamField path="NODE_ENV" type="string">
+  Node.js environment mode
+  
+  **Options**: `development`, `production`, `test`
+  
+  ```bash
+  NODE_ENV=development
+  ```
+</ParamField>
+
+## Example Configurations
+
+### Local Development
+
+```bash
+# Database
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=postgres
+DATABASE_NAME=cossistant
+
+# Authentication
+BETTER_AUTH_URL=http://localhost:8787
+BETTER_AUTH_SECRET=dev_secret_change_in_production
+
+# API
+API_KEY_SECRET=dev_api_key_secret
+PUBLIC_APP_URL=http://localhost:3000
+
+# Redis
+REDIS_URL=redis://localhost:6379
+
+# Environment
+NODE_ENV=development
+```
+
+### Docker Development
+
+```bash
+# Database (using Docker service name)
+DATABASE_HOST=postgres
+DATABASE_PORT=5432
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=postgres
+DATABASE_NAME=cossistant
+
+# Authentication
+BETTER_AUTH_URL=http://localhost:8787
+BETTER_AUTH_SECRET=dev_secret_change_in_production
+
+# API
+API_KEY_SECRET=dev_api_key_secret
+PUBLIC_APP_URL=http://localhost:3000
+
+# Redis (using Docker service name)
+REDIS_URL=redis://redis:6379
+
+# Environment
+NODE_ENV=development
+```
+
+### Production
+
+```bash
+# Database
+DATABASE_HOST=your-db-host.rds.amazonaws.com
+DATABASE_PORT=5432
+DATABASE_USERNAME=cossistant_prod
+DATABASE_PASSWORD=super_secure_password_here
+DATABASE_NAME=cossistant_prod
+
+# Authentication
+BETTER_AUTH_URL=https://api.yourdomain.com
+BETTER_AUTH_SECRET=generated_random_secret_32_chars_minimum
+
+# API
+API_KEY_SECRET=generated_random_api_secret
+PUBLIC_APP_URL=https://yourdomain.com
+
+# OAuth
+GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your_google_client_secret
+GITHUB_CLIENT_ID=your_github_client_id
+GITHUB_CLIENT_SECRET=your_github_client_secret
+
+# Email
+RESEND_API_KEY=re_your_resend_api_key
+RESEND_AUDIENCE_ID=your_audience_id
+
+# Queue
+QSTASH_URL=https://qstash.upstash.io/v2
+QSTASH_TOKEN=your_qstash_token
+QSTASH_CURRENT_SIGNING_KEY=your_current_signing_key
+QSTASH_NEXT_SIGNING_KEY=your_next_signing_key
+
+# File Storage
+S3_BUCKET_NAME=cossistant-prod-uploads
+S3_REGION=us-east-1
+S3_ACCESS_KEY_ID=your_access_key_id
+S3_SECRET_ACCESS_KEY=your_secret_access_key
+S3_SIGNED_URL_EXPIRATION_SECONDS=900
+
+# Redis
+REDIS_URL=redis://your-redis-host:6379
+
+# Analytics
+TINYBIRD_HOST=https://api.tinybird.co
+TINYBIRD_TOKEN=your_tinybird_token
+TINYBIRD_SIGNING_KEY=your_workspace_admin_token
+TINYBIRD_WORKSPACE=your_workspace_name
+
+# Environment
+NODE_ENV=production
+```
+
+## Security Best Practices
+
+<Warning>
+  Follow these security guidelines for production deployments:
+</Warning>
+
+<Steps>
+  <Step title="Use strong secrets">
+    Generate all secrets using cryptographically secure methods:
+    
+    ```bash
+    openssl rand -base64 32
+    ```
+  </Step>
+  
+  <Step title="Never commit secrets">
+    Add `.env` to `.gitignore` (already included)
+    
+    ```bash
+    echo ".env" >> .gitignore
+    ```
+  </Step>
+  
+  <Step title="Rotate secrets regularly">
+    Change production secrets every 90 days or immediately if compromised.
+  </Step>
+  
+  <Step title="Use environment-specific files">
+    Maintain separate `.env` files for development and production.
+  </Step>
+  
+  <Step title="Restrict database access">
+    Use firewall rules to limit database access to application servers only.
+  </Step>
+  
+  <Step title="Enable SSL/TLS">
+    Use HTTPS for all public endpoints and SSL for database connections.
+  </Step>
+</Steps>
+
+## Validation
+
+Verify your configuration:
+
+```bash
+# Check database connection
+psql -h $DATABASE_HOST -p $DATABASE_PORT -U $DATABASE_USERNAME -d $DATABASE_NAME -c "SELECT version();"
+
+# Check Redis connection
+redis-cli -h <redis-host> ping
+
+# Test API startup
+bun run apps/api/src/index.ts
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Set up PostgreSQL and run migrations
+  </Card>
+  
+  <Card title="Deployment" icon="rocket" href="/self-hosting/docker-setup">
+    Deploy to production
+  </Card>
+</CardGroup>

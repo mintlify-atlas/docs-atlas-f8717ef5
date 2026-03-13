@@ -1,0 +1,872 @@
+---
+title: WebSocket Events
+description: Complete reference for all real-time events in the Cossistant WebSocket API
+---
+
+## Event Format
+
+All WebSocket events follow a consistent structure:
+
+```typescript
+interface RealtimeEvent<T> {
+  type: string;           // Event type identifier
+  payload: T;             // Event-specific data
+}
+```
+
+Every event payload includes these base fields:
+
+<ResponseField name="websiteId" type="string" required>
+  ID of the website where the event occurred
+</ResponseField>
+
+<ResponseField name="organizationId" type="string" required>
+  ID of the organization
+</ResponseField>
+
+<ResponseField name="userId" type="string | null" required>
+  ID of the user involved (null for visitor-only events)
+</ResponseField>
+
+<ResponseField name="visitorId" type="string | null" required>
+  ID of the visitor involved (null for user-only events)
+</ResponseField>
+
+## Connection Events
+
+Events related to user and visitor connections.
+
+### userConnected
+
+Emitted when a dashboard user establishes a WebSocket connection.
+
+```json
+{
+  "type": "userConnected",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "connectionId": "conn_1234567890_abc123"
+  }
+}
+```
+
+<ResponseField name="connectionId" type="string" required>
+  Unique identifier for this connection
+</ResponseField>
+
+### userDisconnected
+
+Emitted when a dashboard user's WebSocket connection closes.
+
+```json
+{
+  "type": "userDisconnected",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "connectionId": "conn_1234567890_abc123"
+  }
+}
+```
+
+### visitorConnected
+
+Emitted when a visitor establishes a WebSocket connection.
+
+```json
+{
+  "type": "visitorConnected",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "connectionId": "conn_0987654321_xyz456"
+  }
+}
+```
+
+### visitorDisconnected
+
+Emitted when a visitor's WebSocket connection closes.
+
+```json
+{
+  "type": "visitorDisconnected",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "connectionId": "conn_0987654321_xyz456"
+  }
+}
+```
+
+### userPresenceUpdate
+
+Emitted when a user's presence status changes.
+
+```json
+{
+  "type": "userPresenceUpdate",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "status": "online",
+    "lastSeen": "2024-03-13T10:30:00Z"
+  }
+}
+```
+
+<ResponseField name="status" type="enum" required>
+  User's presence status: `online`, `away`, or `offline`
+</ResponseField>
+
+<ResponseField name="lastSeen" type="string" required>
+  ISO 8601 timestamp of last activity
+</ResponseField>
+
+## Conversation Events
+
+Events related to conversations and their lifecycle.
+
+### conversationCreated
+
+Emitted when a new conversation is created.
+
+```json
+{
+  "type": "conversationCreated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_012",
+    "conversation": {
+      "id": "conv_012",
+      "status": "open",
+      "priority": "normal",
+      "createdAt": "2024-03-13T10:30:00Z"
+    },
+    "header": {
+      "id": "conv_012",
+      "title": "Customer inquiry",
+      "unreadCount": 1
+    }
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the created conversation
+</ResponseField>
+
+<ResponseField name="conversation" type="object" required>
+  Full conversation object with all details
+</ResponseField>
+
+<ResponseField name="header" type="object" required>
+  Conversation header information for list views
+</ResponseField>
+
+### conversationUpdated
+
+Emitted when conversation properties are updated (title, status, priority, sentiment, etc.).
+
+```json
+{
+  "type": "conversationUpdated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": "visitor_012",
+    "conversationId": "conv_345",
+    "aiAgentId": null,
+    "updates": {
+      "title": "Billing question - resolved",
+      "status": "resolved",
+      "sentiment": "positive",
+      "sentimentConfidence": 0.89,
+      "resolvedAt": "2024-03-13T11:00:00Z",
+      "resolvedByUserId": "user_789"
+    }
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the updated conversation
+</ResponseField>
+
+<ResponseField name="aiAgentId" type="string | null">
+  ID of AI agent if involved in the update
+</ResponseField>
+
+<ResponseField name="updates" type="object" required>
+  Object containing only the fields that changed
+</ResponseField>
+
+### conversationSeen
+
+Emitted when a user, visitor, or AI agent marks a conversation as seen.
+
+**Client can send this event:**
+
+```json
+{
+  "type": "conversationSeen",
+  "payload": {
+    "conversationId": "conv_123"
+  }
+}
+```
+
+**Server broadcasts this event:**
+
+```json
+{
+  "type": "conversationSeen",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "conversationId": "conv_123",
+    "aiAgentId": null,
+    "lastSeenAt": "2024-03-13T10:35:00Z",
+    "actorType": "user",
+    "actorId": "user_789"
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the conversation that was marked as seen
+</ResponseField>
+
+<ResponseField name="lastSeenAt" type="string" required>
+  ISO 8601 timestamp when conversation was seen
+</ResponseField>
+
+<ResponseField name="actorType" type="enum" required>
+  Type of actor: `visitor`, `user`, or `ai_agent`
+</ResponseField>
+
+<ResponseField name="actorId" type="string" required>
+  ID of the actor who marked conversation as seen
+</ResponseField>
+
+<Note>
+Visitors can only mark their own conversations as seen. Users can mark any conversation on their website as seen.
+</Note>
+
+### conversationTyping
+
+Emitted when someone starts or stops typing in a conversation.
+
+**Client can send this event:**
+
+```json
+{
+  "type": "conversationTyping",
+  "payload": {
+    "conversationId": "conv_123",
+    "isTyping": true,
+    "visitorPreview": "Hello, I need help with..."
+  }
+}
+```
+
+**Server broadcasts this event:**
+
+```json
+{
+  "type": "conversationTyping",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_123",
+    "aiAgentId": null,
+    "isTyping": true,
+    "visitorPreview": "Hello, I need help with..."
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the conversation
+</ResponseField>
+
+<ResponseField name="isTyping" type="boolean" required>
+  Whether the user is currently typing
+</ResponseField>
+
+<ResponseField name="visitorPreview" type="string | null">
+  Preview of what the visitor is typing (max 2000 characters)
+</ResponseField>
+
+<ResponseField name="aiAgentId" type="string | null">
+  ID of AI agent if AI is typing
+</ResponseField>
+
+### conversationEventCreated
+
+Emitted when a conversation event occurs (assigned, resolved, status changed, etc.).
+
+```json
+{
+  "type": "conversationEventCreated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "conversationId": "conv_123",
+    "aiAgentId": null,
+    "event": {
+      "id": "event_456",
+      "conversationId": "conv_123",
+      "organizationId": "org_456",
+      "type": "assigned",
+      "actorUserId": "user_789",
+      "targetUserId": "user_012",
+      "message": "Assigned to John Doe",
+      "createdAt": "2024-03-13T10:40:00Z"
+    }
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the conversation
+</ResponseField>
+
+<ResponseField name="event" type="object" required>
+  The conversation event object
+</ResponseField>
+
+<ResponseField name="event.type" type="enum" required>
+  Event type: `assigned`, `unassigned`, `resolved`, `reopened`, `status_changed`, `priority_changed`, `tag_added`, `tag_removed`, `ai_paused`, `ai_resumed`, etc.
+</ResponseField>
+
+## Timeline Events
+
+Events related to conversation timeline items (messages, events, etc.).
+
+### timelineItemCreated
+
+Emitted when a new timeline item (message, event, identification) is added to a conversation.
+
+```json
+{
+  "type": "timelineItemCreated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": "user_789",
+    "visitorId": null,
+    "conversationId": "conv_123",
+    "item": {
+      "id": "item_456",
+      "conversationId": "conv_123",
+      "organizationId": "org_456",
+      "type": "message",
+      "visibility": "public",
+      "text": "Hello, how can I help you today?",
+      "parts": [],
+      "userId": "user_789",
+      "visitorId": null,
+      "aiAgentId": null,
+      "createdAt": "2024-03-13T10:45:00Z",
+      "deletedAt": null
+    }
+  }
+}
+```
+
+<ResponseField name="conversationId" type="string" required>
+  ID of the conversation
+</ResponseField>
+
+<ResponseField name="item" type="object" required>
+  The timeline item object
+</ResponseField>
+
+<ResponseField name="item.type" type="enum" required>
+  Item type: `message`, `event`, `identification`, or `tool`
+</ResponseField>
+
+<ResponseField name="item.visibility" type="enum" required>
+  Visibility: `public` (visible to visitors) or `private` (dashboard only)
+</ResponseField>
+
+<Note>
+Private timeline items are never sent to visitor connections.
+</Note>
+
+### timelineItemUpdated
+
+Emitted when an entire timeline item is updated (e.g., parts added).
+
+```json
+{
+  "type": "timelineItemUpdated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "conversationId": "conv_123",
+    "item": {
+      "id": "item_456",
+      "conversationId": "conv_123",
+      "organizationId": "org_456",
+      "type": "message",
+      "visibility": "public",
+      "text": "Updated message text",
+      "parts": [{"type": "text", "content": "Part 1"}],
+      "userId": "user_789",
+      "visitorId": null,
+      "aiAgentId": null,
+      "createdAt": "2024-03-13T10:45:00Z",
+      "deletedAt": null
+    }
+  }
+}
+```
+
+### timelineItemPartUpdated
+
+Emitted for granular updates to a specific part of a timeline item.
+
+```json
+{
+  "type": "timelineItemPartUpdated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "conversationId": "conv_123",
+    "timelineItemId": "item_456",
+    "partIndex": 0,
+    "part": {
+      "type": "tool",
+      "toolCallId": "call_789",
+      "state": "result",
+      "result": {"data": "Tool execution result"}
+    }
+  }
+}
+```
+
+<ResponseField name="timelineItemId" type="string" required>
+  ID of the timeline item being updated
+</ResponseField>
+
+<ResponseField name="partIndex" type="number" required>
+  Index of the part in the parts array
+</ResponseField>
+
+<ResponseField name="part" type="object" required>
+  The updated part data
+</ResponseField>
+
+## Visitor Events
+
+### visitorIdentified
+
+Emitted when a visitor is identified with additional information.
+
+```json
+{
+  "type": "visitorIdentified",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "visitor": {
+      "id": "visitor_789",
+      "email": "customer@example.com",
+      "name": "John Doe",
+      "customData": {
+        "plan": "premium",
+        "signupDate": "2024-01-15"
+      }
+    }
+  }
+}
+```
+
+<ResponseField name="visitor" type="object" required>
+  The updated visitor object with identification details
+</ResponseField>
+
+## AI Agent Events
+
+Events related to AI agent processing and responses.
+
+### aiAgentProcessingStarted
+
+Emitted when an AI agent starts processing a message.
+
+```json
+{
+  "type": "aiAgentProcessingStarted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_123",
+    "aiAgentId": "agent_456",
+    "workflowRunId": "run_789",
+    "triggerMessageId": "msg_012",
+    "phase": "thinking",
+    "audience": "all"
+  }
+}
+```
+
+<ResponseField name="aiAgentId" type="string" required>
+  ID of the AI agent
+</ResponseField>
+
+<ResponseField name="workflowRunId" type="string" required>
+  Unique ID for this workflow execution
+</ResponseField>
+
+<ResponseField name="triggerMessageId" type="string" required>
+  ID of the message that triggered the AI agent
+</ResponseField>
+
+<ResponseField name="audience" type="enum" required>
+  `all` (sent to both dashboard and widget) or `dashboard` (dashboard only)
+</ResponseField>
+
+### aiAgentDecisionMade
+
+Emitted when an AI agent makes a decision about whether to respond.
+
+```json
+{
+  "type": "aiAgentDecisionMade",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_123",
+    "aiAgentId": "agent_456",
+    "workflowRunId": "run_789",
+    "shouldAct": true,
+    "reason": "Customer asked a product question",
+    "mode": "respond_to_visitor",
+    "audience": "all"
+  }
+}
+```
+
+<ResponseField name="shouldAct" type="boolean" required>
+  Whether the AI decided to take action
+</ResponseField>
+
+<ResponseField name="reason" type="string" required>
+  Human-readable explanation for the decision
+</ResponseField>
+
+<ResponseField name="mode" type="enum" required>
+  Response mode: `respond_to_visitor`, `respond_to_command`, or `background_only`
+</ResponseField>
+
+### aiAgentProcessingProgress
+
+Emitted for progress updates during AI agent processing.
+
+```json
+{
+  "type": "aiAgentProcessingProgress",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_123",
+    "aiAgentId": "agent_456",
+    "workflowRunId": "run_789",
+    "phase": "tool-executing",
+    "message": "Searching knowledge base...",
+    "tool": {
+      "toolCallId": "call_012",
+      "toolName": "search_knowledge",
+      "state": "partial"
+    },
+    "audience": "all"
+  }
+}
+```
+
+<ResponseField name="phase" type="string" required>
+  Current phase: `thinking`, `searching`, `tool-executing`, `generating`, etc.
+</ResponseField>
+
+<ResponseField name="message" type="string | null">
+  Human-readable progress message
+</ResponseField>
+
+<ResponseField name="tool" type="object">
+  Tool information when phase is tool-related
+</ResponseField>
+
+<ResponseField name="tool.state" type="enum">
+  Tool state: `partial` (executing), `result` (success), or `error` (failed)
+</ResponseField>
+
+### aiAgentProcessingCompleted
+
+Emitted when AI agent processing finishes.
+
+```json
+{
+  "type": "aiAgentProcessingCompleted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": "visitor_789",
+    "conversationId": "conv_123",
+    "aiAgentId": "agent_456",
+    "workflowRunId": "run_789",
+    "status": "success",
+    "action": "Responded with product information",
+    "audience": "all"
+  }
+}
+```
+
+<ResponseField name="status" type="enum" required>
+  Completion status: `success`, `skipped`, `cancelled`, or `error`
+</ResponseField>
+
+<ResponseField name="action" type="string | null">
+  Description of action taken (if status is success)
+</ResponseField>
+
+<ResponseField name="reason" type="string | null">
+  Reason for skip/cancel/error
+</ResponseField>
+
+## Knowledge Base Events
+
+Events related to web crawling and knowledge base management.
+
+### crawlStarted
+
+```json
+{
+  "type": "crawlStarted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "linkSourceId": "source_789",
+    "url": "https://example.com",
+    "discoveredPages": [
+      {"url": "https://example.com/about", "title": "About Us", "depth": 1},
+      {"url": "https://example.com/contact", "title": "Contact", "depth": 1}
+    ],
+    "totalPagesCount": 15
+  }
+}
+```
+
+### crawlProgress
+
+```json
+{
+  "type": "crawlProgress",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "linkSourceId": "source_789",
+    "url": "https://example.com",
+    "page": {
+      "url": "https://example.com/about",
+      "title": "About Us",
+      "status": "completed",
+      "sizeBytes": 12500
+    },
+    "completedCount": 5,
+    "totalCount": 15
+  }
+}
+```
+
+### crawlCompleted
+
+```json
+{
+  "type": "crawlCompleted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "linkSourceId": "source_789",
+    "url": "https://example.com",
+    "crawledPagesCount": 15,
+    "totalSizeBytes": 187500,
+    "failedPagesCount": 0
+  }
+}
+```
+
+### crawlFailed
+
+```json
+{
+  "type": "crawlFailed",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "linkSourceId": "source_789",
+    "url": "https://example.com",
+    "error": "Connection timeout after 30s"
+  }
+}
+```
+
+## Training Events
+
+Events for AI agent training and embedding generation.
+
+### trainingStarted
+
+```json
+{
+  "type": "trainingStarted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "aiAgentId": "agent_456",
+    "totalItems": 150
+  }
+}
+```
+
+### trainingProgress
+
+```json
+{
+  "type": "trainingProgress",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "aiAgentId": "agent_456",
+    "processedItems": 75,
+    "totalItems": 150,
+    "percentage": 50,
+    "currentItem": {
+      "id": "item_789",
+      "title": "Product FAQ",
+      "type": "faq"
+    }
+  }
+}
+```
+
+### trainingCompleted
+
+```json
+{
+  "type": "trainingCompleted",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "aiAgentId": "agent_456",
+    "totalItems": 150,
+    "totalChunks": 1250,
+    "duration": 45000
+  }
+}
+```
+
+### trainingFailed
+
+```json
+{
+  "type": "trainingFailed",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "userId": null,
+    "visitorId": null,
+    "aiAgentId": "agent_456",
+    "error": "Embedding service unavailable"
+  }
+}
+```
+
+## Event Routing
+
+### Dispatch Rules
+
+Events are automatically routed based on their type:
+
+| Event Type | Dashboard Users | Visitors | Notes |
+|------------|----------------|----------|-------|
+| `userConnected` | ✓ (others) | ✗ | Not sent to the connecting user |
+| `userDisconnected` | ✓ (others) | ✗ | Not sent to the disconnecting user |
+| `visitorConnected` | ✓ | ✗ | Dashboard only |
+| `conversationTyping` | ✓ | ✓ | Sent to all conversation participants |
+| `conversationSeen` | ✓ | ✓ | Sent to all conversation participants |
+| `timelineItemCreated` | ✓ | ✓* | *Visitors only see public items |
+| `aiAgentProcessing*` | ✓ | ✓* | *Based on audience field |
+| `crawl*` | ✓ | ✗ | Dashboard only |
+| `training*` | ✓ | ✗ | Dashboard only |
+
+### Audience Filtering
+
+Some events use an `audience` field:
+
+- `audience: "all"` - Sent to both dashboard and widget
+- `audience: "dashboard"` - Sent only to dashboard users
+
+### Visibility Filtering
+
+Timeline items with `visibility: "private"` are never sent to visitor connections.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Connection Guide" icon="link" href="/api/websocket/connection">
+    Learn about authentication and connection management
+  </Card>
+  <Card title="Overview" icon="book" href="/api/websocket/overview">
+    Back to WebSocket overview
+  </Card>
+</CardGroup>

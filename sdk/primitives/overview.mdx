@@ -1,0 +1,226 @@
+---
+title: Primitives Overview
+description: Headless UI components for building custom Cossistant interfaces
+---
+
+Primitives are headless, unstyled React components that provide the essential structure and behavior for building custom Cossistant UIs. They handle accessibility, state management, and complex interactions while giving you complete control over styling and layout.
+
+## Philosophy
+
+Cossistant primitives follow the headless UI pattern:
+
+- **No opinions on styling** - Bring your own CSS, Tailwind, or CSS-in-JS
+- **Accessibility built-in** - ARIA attributes and keyboard navigation included
+- **Composable architecture** - Mix and match components to create custom layouts
+- **TypeScript-first** - Full type safety with comprehensive prop types
+
+## Core Concepts
+
+### asChild Pattern
+
+All primitives support the `asChild` prop, which allows you to compose components without wrapper elements:
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+
+// Renders a button element
+<Button className="my-button">Click me</Button>
+
+// Renders your custom component with button behavior
+<Button asChild>
+  <MyCustomButton>Click me</MyCustomButton>
+</Button>
+```
+
+### Render Props
+
+Many primitives provide render props that expose component state:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+<Trigger>
+  {({ isOpen, unreadCount, isTyping }) => (
+    <button className="trigger">
+      {isOpen ? "Close" : "Help"}
+      {unreadCount > 0 && <span className="badge">{unreadCount}</span>}
+      {isTyping && <span className="typing-indicator">...</span>}
+    </button>
+  )}
+</Trigger>
+```
+
+### Compound Components
+
+Complex primitives use a compound component pattern for flexible composition:
+
+```tsx
+import {
+  TimelineItemGroup,
+  TimelineItemGroupAvatar,
+  TimelineItemGroupHeader,
+  TimelineItemGroupContent,
+} from "@cossistant/react/primitives";
+
+<TimelineItemGroup items={messages}>
+  <TimelineItemGroupAvatar>
+    <Avatar src={sender.avatar} />
+  </TimelineItemGroupAvatar>
+  <TimelineItemGroupHeader>
+    {sender.name}
+  </TimelineItemGroupHeader>
+  <TimelineItemGroupContent>
+    {/* Timeline items */}
+  </TimelineItemGroupContent>
+</TimelineItemGroup>
+```
+
+## Available Primitives
+
+### Layout & Structure
+
+- [**ConversationTimeline**](/sdk/primitives/timeline) - Scrollable message list with auto-scroll and pagination
+- **TimelineItem** - Individual message or event wrapper
+- **TimelineItemGroup** - Groups sequential messages from the same sender
+- **DaySeparator** - Date dividers for timeline organization
+
+### Interaction
+
+- [**Button**](/sdk/primitives/button) - Enhanced button with asChild support
+- [**Trigger**](/sdk/primitives/trigger) - Toggle button for opening/closing the support window
+- **MultimodalInput** - Text input with file attachment support
+- **FeedbackRatingSelector** - Thumbs up/down rating component
+
+### Display
+
+- **Avatar** - Image with fallback initials
+- **ToolActivityRow** - Display tool execution status
+- **TimelineCodeBlock** - Syntax-highlighted code display
+- **TimelineCommandBlock** - Command with copy-to-clipboard
+
+### Navigation
+
+- **Router** - Client-side page routing within the widget
+
+## Custom UI Example
+
+Here's how to build a custom message bubble using primitives:
+
+```tsx
+import {
+  TimelineItem,
+  TimelineItemContent,
+  TimelineItemTimestamp,
+  Avatar,
+  AvatarImage,
+  AvatarFallback,
+} from "@cossistant/react/primitives";
+
+function CustomMessage({ item, sender }) {
+  return (
+    <TimelineItem item={item}>
+      {({ isVisitor, isAI, timestamp }) => (
+        <div className={`message ${isVisitor ? 'from-visitor' : 'from-agent'}`}>
+          <Avatar>
+            <AvatarImage src={sender.avatar} />
+            <AvatarFallback name={sender.name} />
+          </Avatar>
+          
+          <div className="message-bubble">
+            <TimelineItemContent 
+              text={item.text} 
+              renderMarkdown 
+            />
+            
+            <TimelineItemTimestamp 
+              timestamp={timestamp}
+              format={(date) => date.toLocaleTimeString()}
+            />
+          </div>
+        </div>
+      )}
+    </TimelineItem>
+  );
+}
+```
+
+## Styling Approaches
+
+### Tailwind CSS
+
+```tsx
+<Button className="rounded-lg bg-blue-500 px-4 py-2 text-white hover:bg-blue-600">
+  Send Message
+</Button>
+```
+
+### CSS Modules
+
+```tsx
+import styles from './Button.module.css';
+
+<Button className={styles.customButton}>
+  Send Message
+</Button>
+```
+
+### Styled Components
+
+```tsx
+import styled from 'styled-components';
+import { Button as ButtonPrimitive } from '@cossistant/react/primitives';
+
+const StyledButton = styled(ButtonPrimitive)`
+  background: blue;
+  padding: 8px 16px;
+  &:hover {
+    background: darkblue;
+  }
+`;
+```
+
+## Accessibility Features
+
+All primitives include proper accessibility attributes:
+
+- **ARIA labels and roles** - Screen reader support out of the box
+- **Keyboard navigation** - Tab order and focus management
+- **Live regions** - Dynamic content updates announced to assistive tech
+- **Semantic HTML** - Proper element types for each component
+
+## TypeScript Support
+
+Every primitive exports comprehensive TypeScript types:
+
+```tsx
+import type {
+  ButtonProps,
+  TriggerProps,
+  TriggerRenderProps,
+  TimelineItemProps,
+  TimelineItemRenderProps,
+} from '@cossistant/react/primitives';
+
+// Extend primitive props for custom components
+interface MyCustomTriggerProps extends TriggerProps {
+  variant?: 'primary' | 'secondary';
+  size?: 'sm' | 'md' | 'lg';
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Button" icon="hand-pointer" href="/sdk/primitives/button">
+    Learn about the enhanced button primitive
+  </Card>
+  <Card title="Trigger" icon="toggle-on" href="/sdk/primitives/trigger">
+    Build custom widget toggles
+  </Card>
+  <Card title="Timeline" icon="list" href="/sdk/primitives/timeline">
+    Create custom message timelines
+  </Card>
+  <Card title="Pre-built Components" icon="cube" href="/sdk/components/support-window">
+    Use styled components instead
+  </Card>
+</CardGroup>

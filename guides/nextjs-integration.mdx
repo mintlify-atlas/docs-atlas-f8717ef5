@@ -1,0 +1,526 @@
+---
+title: Next.js Integration
+description: Integrate Cossistant into Next.js applications with App Router and Server Components
+---
+
+This guide covers integrating Cossistant into Next.js applications using the `@cossistant/next` package, with full support for App Router, Server Components, and API routes.
+
+## Installation
+
+<Steps>
+  <Step title="Install the Next.js package">
+    <CodeGroup>
+      ```bash npm
+      npm install @cossistant/next
+      ```
+
+      ```bash pnpm
+      pnpm add @cossistant/next
+      ```
+
+      ```bash yarn
+      yarn add @cossistant/next
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Configure environment variables">
+    Create or update your `.env.local` file:
+
+    ```bash .env.local
+    NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY=pk_your_public_key_here
+    ```
+  </Step>
+
+  <Step title="Add SupportProvider to root layout">
+    Update your root layout to include the provider:
+
+    ```tsx app/layout.tsx
+    import { SupportProvider } from '@cossistant/next';
+    import type { Metadata } from 'next';
+    import './globals.css';
+
+    export const metadata: Metadata = {
+      title: 'My App',
+      description: 'Built with Cossistant support',
+    };
+
+    export default function RootLayout({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      return (
+        <html lang="en">
+          <body>
+            <SupportProvider>{children}</SupportProvider>
+          </body>
+        </html>
+      );
+    }
+    ```
+  </Step>
+
+  <Step title="Import CSS styles">
+    Add Cossistant styles to your global CSS:
+
+    ```css app/globals.css
+    @import 'tailwindcss';
+    @import '@cossistant/next/support.css';
+
+    /* Your custom styles */
+    ```
+
+    <Note>
+      If you're not using Tailwind, just import the support.css file directly.
+    </Note>
+  </Step>
+
+  <Step title="Add the Support widget">
+    Create a client component for the widget:
+
+    ```tsx app/page.tsx
+    import { Support } from '@cossistant/next';
+    import Link from 'next/link';
+
+    export default function HomePage() {
+      return (
+        <main className="container mx-auto p-8">
+          <h1 className="text-3xl font-bold">Welcome</h1>
+          <p>Get help anytime using our support widget.</p>
+          
+          <Support />
+        </main>
+      );
+    }
+    ```
+  </Step>
+</Steps>
+
+## App Router Patterns
+
+### Server Components
+
+The `SupportProvider` is a Client Component (uses `"use client"`), but you can use it in Server Component layouts:
+
+```tsx app/layout.tsx
+import { SupportProvider } from '@cossistant/next';
+
+// This is a Server Component by default
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        {/* SupportProvider handles client-side logic */}
+        <SupportProvider>
+          {children}
+        </SupportProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+### Per-Page Configuration
+
+Use `SupportConfig` to customize widget behavior per page:
+
+```tsx app/pricing/page.tsx
+import { SupportConfig } from '@cossistant/next';
+
+export default function PricingPage() {
+  return (
+    <main>
+      <SupportConfig
+        quickOptions={[
+          'How does billing work?',
+          "What's included in Pro?",
+          'Can I cancel anytime?'
+        ]}
+      />
+      
+      <h1>Pricing</h1>
+      {/* Page content */}
+    </main>
+  );
+}
+```
+
+### Nested Layouts with Visitor Identification
+
+Identify users in nested layouts using Server Components:
+
+```tsx app/dashboard/layout.tsx
+import { IdentifySupportVisitor } from '@cossistant/next';
+import { auth } from '@/lib/auth'; // Your auth library
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await auth();
+
+  return (
+    <div>
+      {session?.user && (
+        <IdentifySupportVisitor
+          externalId={session.user.id}
+          email={session.user.email}
+          name={session.user.name}
+          image={session.user.image}
+          metadata={{
+            plan: session.user.subscription?.plan,
+            signupDate: session.user.createdAt,
+            isAdmin: session.user.role === 'admin'
+          }}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+```
+
+### Custom Pages in Widget
+
+```tsx app/custom-page/page.tsx
+'use client';
+
+import { Support, useSupportNavigation } from '@cossistant/next';
+
+const HelpPage = () => {
+  const { goBack } = useSupportNavigation();
+
+  return (
+    <div className="space-y-3 p-4">
+      <button
+        onClick={goBack}
+        className="rounded border px-3 py-1 cursor-pointer"
+      >
+        Back
+      </button>
+      <h2 className="text-xl font-semibold">Help Center</h2>
+      <p className="text-slate-600">
+        Custom page rendered through Support.Page.
+      </p>
+    </div>
+  );
+};
+
+export default function CustomPageExample() {
+  return (
+    <main className="container mx-auto p-8">
+      <h1 className="text-3xl font-semibold">Custom Page Example</h1>
+      <Support>
+        <Support.Page name="ARTICLES" component={HelpPage} />
+      </Support>
+    </main>
+  );
+}
+```
+
+## API Routes Integration
+
+### Webhook Handler
+
+Create an API route to handle Cossistant webhooks:
+
+```tsx app/api/cossistant/webhook/route.ts
+import { headers } from 'next/headers';
+import { NextResponse } from 'next/server';
+
+export async function POST(request: Request) {
+  const headersList = headers();
+  const signature = headersList.get('x-cossistant-signature');
+  
+  if (!signature) {
+    return NextResponse.json({ error: 'Missing signature' }, { status: 401 });
+  }
+
+  const body = await request.json();
+
+  // Verify webhook signature
+  const isValid = await verifyWebhookSignature(signature, body);
+  if (!isValid) {
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
+
+  // Handle different event types
+  switch (body.type) {
+    case 'conversation.created':
+      await handleConversationCreated(body.data);
+      break;
+    case 'message.created':
+      await handleMessageCreated(body.data);
+      break;
+    case 'conversation.resolved':
+      await handleConversationResolved(body.data);
+      break;
+  }
+
+  return NextResponse.json({ received: true });
+}
+
+async function verifyWebhookSignature(
+  signature: string,
+  body: unknown
+): Promise<boolean> {
+  // Implement signature verification
+  // Use your webhook secret from environment variables
+  return true;
+}
+```
+
+### Server Actions
+
+Use Server Actions for server-side support operations:
+
+```tsx app/actions/support.ts
+'use server';
+
+import { revalidatePath } from 'next/cache';
+
+export async function createSupportTicket(
+  formData: FormData
+): Promise<{ success: boolean; conversationId?: string }> {
+  const email = formData.get('email') as string;
+  const message = formData.get('message') as string;
+  const priority = formData.get('priority') as string;
+
+  try {
+    // Call your backend API
+    const response = await fetch('https://api.cossistant.com/v1/conversations', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.COSSISTANT_SECRET_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        visitorEmail: email,
+        initialMessage: message,
+        metadata: { priority }
+      }),
+    });
+
+    const data = await response.json();
+    revalidatePath('/support');
+    
+    return { success: true, conversationId: data.id };
+  } catch (error) {
+    console.error('Failed to create ticket:', error);
+    return { success: false };
+  }
+}
+```
+
+Use the action in a component:
+
+```tsx app/support/new-ticket-form.tsx
+'use client';
+
+import { createSupportTicket } from '@/app/actions/support';
+import { useTransition } from 'react';
+
+export function NewTicketForm() {
+  const [isPending, startTransition] = useTransition();
+
+  const handleSubmit = async (formData: FormData) => {
+    startTransition(async () => {
+      const result = await createSupportTicket(formData);
+      if (result.success) {
+        alert(`Ticket created: ${result.conversationId}`);
+      }
+    });
+  };
+
+  return (
+    <form action={handleSubmit} className="space-y-4">
+      <input name="email" type="email" placeholder="Your email" required />
+      <textarea name="message" placeholder="Describe your issue" required />
+      <select name="priority">
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+      <button type="submit" disabled={isPending}>
+        {isPending ? 'Creating...' : 'Create Ticket'}
+      </button>
+    </form>
+  );
+}
+```
+
+## Middleware Integration
+
+Track visitor data using Next.js middleware:
+
+```tsx middleware.ts
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+export function middleware(request: NextRequest) {
+  const response = NextResponse.next();
+
+  // Add visitor tracking headers
+  const visitorId = request.cookies.get('cossistant_visitor_id')?.value;
+  if (visitorId) {
+    response.headers.set('x-visitor-id', visitorId);
+  }
+
+  // Track page views
+  const path = request.nextUrl.pathname;
+  response.headers.set('x-page-view', path);
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico).*)',
+  ],
+};
+```
+
+## Environment Configuration
+
+### Development vs Production
+
+```tsx app/layout.tsx
+import { SupportProvider } from '@cossistant/next';
+
+const isDevelopment = process.env.NODE_ENV === 'development';
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>
+        <SupportProvider
+          publicKey={process.env.NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY}
+          apiUrl={isDevelopment ? 'http://localhost:3000/api' : undefined}
+          wsUrl={isDevelopment ? 'ws://localhost:3000/ws' : undefined}
+        >
+          {children}
+        </SupportProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+### Type-Safe Environment Variables
+
+```tsx env.ts
+interface Env {
+  NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY: string;
+  COSSISTANT_SECRET_KEY: string;
+  COSSISTANT_WEBHOOK_SECRET: string;
+}
+
+export const env: Env = {
+  NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY:
+    process.env.NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY!,
+  COSSISTANT_SECRET_KEY: process.env.COSSISTANT_SECRET_KEY!,
+  COSSISTANT_WEBHOOK_SECRET: process.env.COSSISTANT_WEBHOOK_SECRET!,
+};
+
+// Validate on startup
+if (!env.NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY) {
+  throw new Error('Missing NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY');
+}
+```
+
+## Deployment
+
+### Vercel
+
+1. Add environment variables in Vercel dashboard:
+   - `NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY`
+   - `COSSISTANT_SECRET_KEY`
+
+2. Deploy:
+   ```bash
+   vercel deploy
+   ```
+
+### Self-Hosted
+
+```dockerfile Dockerfile
+FROM node:20-alpine AS base
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+## Troubleshooting
+
+### Hydration Mismatch
+
+If you see hydration errors, ensure `SupportProvider` is in a Client Component boundary:
+
+```tsx
+// ❌ Wrong - trying to use client features in Server Component
+export default function Layout() {
+  const { isOpen } = useSupport(); // Error!
+  ...
+}
+
+// ✅ Correct - wrap in Client Component
+'use client';
+export default function Layout() {
+  const { isOpen } = useSupport(); // Works!
+  ...
+}
+```
+
+### Environment Variables Not Loading
+
+Verify prefix `NEXT_PUBLIC_` for client-side variables:
+
+```bash
+# ✅ Accessible in browser
+NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY=pk_...
+
+# ❌ Only available server-side
+COSSISTANT_PUBLIC_KEY=pk_...
+```
+
+### Widget Not Rendering
+
+Check that CSS is imported in a location that affects the page:
+
+```tsx app/layout.tsx
+import './globals.css'; // ✅ Imported in layout
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/guides/authentication">
+    Identify authenticated users
+  </Card>
+  <Card title="Styling" icon="palette" href="/guides/styling-customization">
+    Customize widget appearance
+  </Card>
+  <Card title="WebSocket" icon="bolt" href="/guides/websocket-realtime">
+    Real-time event handling
+  </Card>
+  <Card title="API Reference" icon="book" href="/sdk/nextjs/overview">
+    Full Next.js SDK docs
+  </Card>
+</CardGroup>

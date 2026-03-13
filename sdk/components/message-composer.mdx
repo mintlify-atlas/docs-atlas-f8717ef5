@@ -1,0 +1,434 @@
+---
+title: "MultimodalInput (Message Composer)"
+description: "Textarea component for composing messages with file uploads and keyboard shortcuts"
+icon: "message"
+---
+
+The `MultimodalInput` component (also exported as `SupportInput`) is a textarea designed for support conversations. It handles keyboard shortcuts for message submission, clipboard file uploads, and automatic height adjustment.
+
+## Import
+
+```tsx
+import { MultimodalInput, FileInput } from '@cossistant/react/primitives';
+
+// Legacy name (same component)
+import { SupportInput } from '@cossistant/react/primitives';
+```
+
+## Basic Usage
+
+```tsx
+import { MultimodalInput } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function MessageComposer() {
+  const [message, setMessage] = useState('');
+
+  const handleSubmit = () => {
+    if (!message.trim()) return;
+    
+    // Send message
+    sendMessage(message);
+    setMessage('');
+  };
+
+  return (
+    <MultimodalInput
+      value={message}
+      onChange={setMessage}
+      onSubmit={handleSubmit}
+      placeholder="Type your message..."
+    />
+  );
+}
+```
+
+## With File Uploads
+
+```tsx
+import { MultimodalInput } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function MessageComposer() {
+  const [message, setMessage] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+
+  const handleFileSelect = (newFiles: File[]) => {
+    setFiles(prev => [...prev, ...newFiles]);
+  };
+
+  const handleSubmit = () => {
+    // Send message with files
+    sendMessage({ text: message, attachments: files });
+    setMessage('');
+    setFiles([]);
+  };
+
+  return (
+    <div>
+      <MultimodalInput
+        value={message}
+        onChange={setMessage}
+        onSubmit={handleSubmit}
+        onFileSelect={handleFileSelect}
+        placeholder="Type your message..."
+      />
+      
+      {files.length > 0 && (
+        <div className="flex gap-2 mt-2">
+          {files.map((file, idx) => (
+            <FilePreview key={idx} file={file} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+## Props
+
+<ParamField path="value" type="string" required>
+  Current text value of the input. This is a controlled component.
+</ParamField>
+
+<ParamField path="onChange" type="(value: string) => void" required>
+  Callback fired when the text value changes. Use this to update your state.
+</ParamField>
+
+<ParamField path="onSubmit" type="() => void">
+  Callback fired when the user presses Enter (without Shift). Use this to send the message.
+</ParamField>
+
+<ParamField path="onFileSelect" type="(files: File[]) => void">
+  Callback fired when the user pastes images or files. Receives an array of File objects.
+</ParamField>
+
+<ParamField path="disabled" type="boolean" default="false">
+  Whether the input is disabled. When true, the user cannot type or paste.
+</ParamField>
+
+<ParamField path="error" type="Error | null">
+  Error object to indicate validation errors. When provided, sets `aria-invalid="true"`.
+</ParamField>
+
+<ParamField path="asChild" type="boolean" default="false">
+  When true, merges props with the immediate child element instead of rendering a textarea.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes to apply to the textarea.
+</ParamField>
+
+<ParamField path="placeholder" type="string">
+  Placeholder text displayed when the input is empty.
+</ParamField>
+
+## Keyboard Shortcuts
+
+<ResponseField name="Enter" type="key">
+  Submits the message by calling `onSubmit`
+</ResponseField>
+
+<ResponseField name="Shift + Enter" type="key">
+  Inserts a new line (does not submit)
+</ResponseField>
+
+## File Upload Features
+
+### Clipboard Paste
+
+The component automatically detects when users paste images or files:
+
+```tsx
+<MultimodalInput
+  value={message}
+  onChange={setMessage}
+  onFileSelect={(files) => {
+    console.log('Files pasted:', files);
+    // Handle file uploads
+  }}
+/>
+```
+
+Supported clipboard content:
+- Images (PNG, JPEG, GIF, etc.)
+- Files from file explorer
+- Screenshots
+
+### File Input Component
+
+Use the companion `FileInput` component for an explicit upload button:
+
+```tsx
+import { MultimodalInput, FileInput } from '@cossistant/react/primitives';
+import { useRef } from 'react';
+
+function MessageComposer() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="flex gap-2">
+      <button onClick={() => fileInputRef.current?.click()}>
+        📎 Attach
+      </button>
+      
+      <FileInput
+        ref={fileInputRef}
+        onFileSelect={handleFileSelect}
+        className="hidden"
+        accept="image/*,.pdf,.doc,.docx"
+      />
+      
+      <MultimodalInput
+        value={message}
+        onChange={setMessage}
+        onFileSelect={handleFileSelect}
+      />
+    </div>
+  );
+}
+```
+
+## Auto-Resize Behavior
+
+The textarea automatically adjusts its height to fit the content:
+
+- Starts at minimum height (`1.5rem`)
+- Grows as user types multiple lines
+- Uses `overflow: hidden` to prevent scrollbars
+- Shrinks when content is deleted
+
+## Error Handling
+
+```tsx
+function ValidatedInput() {
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState<Error | null>(null);
+
+  const validate = (value: string) => {
+    if (value.length > 1000) {
+      setError(new Error('Message too long'));
+    } else {
+      setError(null);
+    }
+  };
+
+  return (
+    <>
+      <MultimodalInput
+        value={message}
+        onChange={(value) => {
+          setMessage(value);
+          validate(value);
+        }}
+        error={error}
+        aria-describedby="input-error"
+      />
+      {error && (
+        <div id="input-error" className="text-red-500">
+          {error.message}
+        </div>
+      )}
+    </>
+  );
+}
+```
+
+## Accessibility Features
+
+- Standard textarea with all native keyboard support
+- `aria-invalid` set when error prop is provided
+- `aria-describedby` links to error messages
+- Proper label association with `placeholder` or external label
+
+## Advanced Examples
+
+### With Character Count
+
+```tsx
+function MessageComposerWithCount() {
+  const [message, setMessage] = useState('');
+  const maxLength = 500;
+
+  return (
+    <div>
+      <MultimodalInput
+        value={message}
+        onChange={setMessage}
+        onSubmit={handleSubmit}
+        maxLength={maxLength}
+      />
+      <div className="text-sm text-gray-500 mt-1">
+        {message.length} / {maxLength}
+      </div>
+    </div>
+  );
+}
+```
+
+### With Mentions/Autocomplete
+
+```tsx
+function MentionInput() {
+  const [message, setMessage] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  const handleChange = (value: string) => {
+    setMessage(value);
+    
+    // Detect @ symbol for mentions
+    const words = value.split(' ');
+    const lastWord = words[words.length - 1];
+    
+    if (lastWord.startsWith('@')) {
+      const query = lastWord.slice(1);
+      setSuggestions(searchUsers(query));
+      setShowSuggestions(true);
+    } else {
+      setShowSuggestions(false);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <MultimodalInput
+        value={message}
+        onChange={handleChange}
+        onSubmit={handleSubmit}
+      />
+      
+      {showSuggestions && suggestions.length > 0 && (
+        <div className="absolute bottom-full mb-2 bg-white border rounded shadow">
+          {suggestions.map(user => (
+            <button
+              key={user}
+              onClick={() => {
+                const words = message.split(' ');
+                words[words.length - 1] = `@${user}`;
+                setMessage(words.join(' ') + ' ');
+                setShowSuggestions(false);
+              }}
+            >
+              @{user}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+### With Loading State
+
+```tsx
+function MessageComposer() {
+  const [message, setMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!message.trim()) return;
+    
+    setIsSending(true);
+    try {
+      await sendMessage(message);
+      setMessage('');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <div className="flex gap-2">
+      <MultimodalInput
+        value={message}
+        onChange={setMessage}
+        onSubmit={handleSubmit}
+        disabled={isSending}
+        placeholder={isSending ? 'Sending...' : 'Type your message...'}
+      />
+      <button 
+        onClick={handleSubmit}
+        disabled={isSending || !message.trim()}
+      >
+        {isSending ? '⏳' : '📤'}
+      </button>
+    </div>
+  );
+}
+```
+
+## Styling
+
+The component renders a semantic `textarea` element:
+
+```tsx
+// With Tailwind
+<MultimodalInput
+  className="w-full p-3 border rounded-lg resize-none"
+  value={message}
+  onChange={setMessage}
+/>
+
+// With CSS modules
+<MultimodalInput
+  className={styles.messageInput}
+  value={message}
+  onChange={setMessage}
+/>
+```
+
+Note: The component sets `overflow: hidden` and `minHeight: 1.5rem` inline for auto-resize functionality.
+
+## FileInput Props
+
+<ParamField path="onFileSelect" type="(files: File[]) => void">
+  Callback fired when files are selected. Receives an array of File objects.
+</ParamField>
+
+<ParamField path="asChild" type="boolean" default="false">
+  When true, merges props with the immediate child element.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes. Typically set to `"hidden"` for invisible file inputs.
+</ParamField>
+
+<ParamField path="accept" type="string">
+  File type filter (e.g., `"image/*,.pdf"`). Standard HTML input accept attribute.
+</ParamField>
+
+<ParamField path="multiple" type="boolean" default="true">
+  Whether to allow selecting multiple files.
+</ParamField>
+
+## Related Components
+
+- [ConversationTimeline](/sdk/components/conversation-timeline) - Display messages
+- [SupportWindow](/sdk/components/support-window) - Dialog container
+- [FeedbackControls](/sdk/components/feedback-controls) - Collect user feedback
+
+## Type Definitions
+
+```typescript
+type MultimodalInputProps = Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "value" | "onChange"
+> & {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit?: () => void;
+  onFileSelect?: (files: File[]) => void;
+  asChild?: boolean;
+  className?: string;
+  error?: Error | null;
+  disabled?: boolean;
+};
+
+type FileInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  onFileSelect?: (files: File[]) => void;
+  asChild?: boolean;
+};
+```

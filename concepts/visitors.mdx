@@ -1,0 +1,323 @@
+---
+title: Visitors
+description: Understanding visitor identification, tracking, and metadata in Cossistant
+---
+
+# Visitors
+
+Visitors represent anonymous or identified users interacting with your website through the Cossistant widget. Each visitor has a unique identifier and can be enriched with contact information, attribution data, and custom metadata.
+
+## What is a Visitor?
+
+A visitor is automatically created when someone opens the Cossistant widget on your website. Visitors can be:
+
+- **Anonymous** - Browser-only identification via cookies
+- **Identified** - Linked to a contact with name, email, and metadata
+
+<Info>
+Visitors are the bridge between anonymous browsing and known customer relationships.
+</Info>
+
+## Visitor Schema
+
+```typescript packages/types/src/api/visitor.ts
+const visitorResponseSchema = z.object({
+  id: z.ulid(), // Unique visitor ID
+  websiteId: z.ulid(),
+  organizationId: z.ulid(),
+  
+  // Device & location info
+  browser: z.string().nullable(),
+  browserVersion: z.string().nullable(),
+  os: z.string().nullable(),
+  osVersion: z.string().nullable(),
+  device: z.string().nullable(),
+  deviceType: z.enum(["desktop", "mobile", "tablet", "unknown"]).nullable(),
+  
+  ip: z.string().nullable(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  country: z.string().nullable(),
+  countryCode: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  
+  // Browser preferences
+  language: z.string().nullable(),
+  timezone: z.string().nullable(),
+  screenResolution: z.string().nullable(),
+  viewport: z.string().nullable(),
+  
+  // Attribution & navigation
+  attribution: visitorAttributionSchema.nullable(),
+  currentPage: visitorCurrentPageSchema.nullable(),
+  
+  // Contact association
+  contact: contactResponseSchema.nullable(),
+  
+  // Status
+  isBlocked: z.boolean(),
+  blockedAt: z.string().nullable(),
+  blockedByUserId: z.string().nullable(),
+  
+  // Timestamps
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  lastSeenAt: z.string().nullable(),
+});
+```
+
+## Visitor Identification
+
+Visitors can be **identified** by linking them to a contact record:
+
+```typescript
+// Identify a visitor
+await cossistant.identify({
+  name: "John Doe",
+  email: "john@example.com",
+  metadata: {
+    plan: "premium",
+    accountId: "acc_12345",
+    mrr: 99,
+  }
+});
+```
+
+<Tip>
+Once identified, visitor conversations can be associated with customer records in your CRM or database.
+</Tip>
+
+### Contact Schema
+
+Identified visitors have an associated contact:
+
+```typescript packages/types/src/api/visitor.ts
+const publicContactResponseSchema = z.object({
+  id: z.ulid(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  image: z.string().nullable(),
+  metadataHash: z.string().optional(),
+});
+```
+
+## Visitor Metadata
+
+Metadata allows you to attach custom key-value data to visitors:
+
+```typescript packages/types/src/api/visitor.ts
+const visitorMetadataSchema = z.record(
+  z.string(),
+  z.string().or(z.number()).or(z.boolean()).or(z.null())
+);
+```
+
+### Example Metadata
+
+```typescript
+{
+  // Subscription info
+  plan: "enterprise",
+  mrr: 499,
+  trialEndsAt: "2026-04-01",
+  
+  // Account details
+  accountId: "acc_xyz",
+  companyName: "Acme Corp",
+  industry: "SaaS",
+  
+  // Behavior flags
+  hasCompletedOnboarding: true,
+  lastFeatureUsed: "analytics",
+  totalLogins: 42,
+}
+```
+
+<Info>
+Metadata is indexed and can be used to filter conversations, trigger automations, and personalize AI responses.
+</Info>
+
+## Attribution Tracking
+
+Cossistant automatically captures **first-touch attribution** data:
+
+```typescript packages/types/src/api/visitor.ts
+const visitorAttributionSchema = z.object({
+  version: z.literal(1),
+  firstTouch: z.object({
+    channel: z.enum([
+      "direct",
+      "email",
+      "paid",
+      "organic_search",
+      "social",
+      "referral"
+    ]),
+    isDirect: z.boolean(),
+    
+    referrer: z.object({
+      url: z.string().url().nullable(),
+      domain: z.string().nullable(),
+    }),
+    
+    landing: z.object({
+      url: z.string().url().nullable(),
+      path: z.string().nullable(),
+      title: z.string().nullable(),
+    }),
+    
+    utm: z.object({
+      source: z.string().nullable(),
+      medium: z.string().nullable(),
+      campaign: z.string().nullable(),
+      content: z.string().nullable(),
+      term: z.string().nullable(),
+    }),
+    
+    clickIds: z.object({
+      gclid: z.string().nullable(),    // Google Ads
+      fbclid: z.string().nullable(),   // Meta
+      msclkid: z.string().nullable(),  // Microsoft Ads
+      ttclid: z.string().nullable(),   // TikTok
+      li_fat_id: z.string().nullable(), // LinkedIn
+    }),
+    
+    capturedAt: z.string(),
+  }),
+});
+```
+
+### Attribution Channels
+
+The system automatically classifies traffic into channels:
+
+- **`direct`** - No referrer or UTM data
+- **`organic_search`** - Google, Bing, DuckDuckGo, etc.
+- **`paid`** - Detected via click IDs (gclid, fbclid, etc.)
+- **`social`** - Twitter, LinkedIn, Facebook, etc.
+- **`email`** - utm_medium=email
+- **`referral`** - External websites
+
+<Note>
+Attribution data is captured once on first visit and preserved for the lifetime of the visitor.
+</Note>
+
+## Current Page Tracking
+
+Cossistant tracks the visitor's current page context:
+
+```typescript packages/types/src/api/visitor.ts
+const visitorCurrentPageSchema = z.object({
+  url: z.string().url().nullable(),
+  path: z.string().nullable(),
+  title: z.string().nullable(),
+  referrerUrl: z.string().url().nullable(),
+  updatedAt: z.string(),
+});
+```
+
+This allows:
+- **Contextual AI responses** based on the current page
+- **Analytics** on where conversations start
+- **Proactive engagement** on specific pages
+
+## Blocking Visitors
+
+Visitors can be blocked to prevent spam:
+
+```typescript
+{
+  isBlocked: true,
+  blockedAt: "2026-03-13T10:30:00Z",
+  blockedByUserId: "01JG000000000000000000001",
+}
+```
+
+<Info>
+Blocked visitors cannot create new conversations or send messages.
+</Info>
+
+## Updating Visitor Data
+
+Visitor data can be updated via the API:
+
+```typescript packages/types/src/api/visitor.ts
+const updateVisitorRequestSchema = z.object({
+  externalId: z.string().optional(),
+  name: z.string().optional(),
+  email: z.string().email().optional(),
+  
+  // Device info
+  browser: z.string().optional(),
+  browserVersion: z.string().optional(),
+  os: z.string().optional(),
+  device: z.string().optional(),
+  deviceType: z.enum(["desktop", "mobile", "tablet", "unknown"]).optional(),
+  
+  // Location
+  ip: z.string().optional(),
+  city: z.string().optional(),
+  region: z.string().optional(),
+  country: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  
+  // Metadata
+  metadata: visitorMetadataSchema.optional(),
+  attribution: visitorAttributionSchema.optional(),
+  currentPage: visitorCurrentPageSchema.optional(),
+});
+```
+
+### Example: Update Visitor
+
+```typescript
+const response = await fetch('/api/v1/visitors/01JG00000000000', {
+  method: 'PATCH',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer your-api-key',
+  },
+  body: JSON.stringify({
+    metadata: {
+      plan: "enterprise",
+      upgradedAt: new Date().toISOString(),
+    }
+  })
+});
+```
+
+## Visitor Lifecycle
+
+1. **Anonymous Creation** - Visitor created on first widget load
+2. **Activity Tracking** - Page views, conversations, interactions logged
+3. **Identification** - `.identify()` links visitor to contact
+4. **Enrichment** - Metadata and attribution added over time
+5. **Blocking** (optional) - Spam or abusive visitors blocked
+
+## Public vs Private Visitor Data
+
+Cossistant exposes different visitor data to different audiences:
+
+### Public (Widget)
+
+```typescript packages/types/src/api/visitor.ts
+const publicVisitorResponseSchema = z.object({
+  id: z.ulid(),
+  isBlocked: z.boolean(),
+  language: z.string().nullable(),
+  contact: publicContactResponseSchema.nullable(),
+});
+```
+
+### Private (Dashboard)
+
+Full visitor data including IP, location, device details, and metadata is only visible to team members.
+
+## Related Concepts
+
+- [Conversations](/concepts/conversations) - Visitors create and participate in conversations
+- [Realtime](/concepts/realtime) - Real-time visitor connection and presence tracking
+- [AI Agents](/concepts/ai-agents) - AI agents can access visitor metadata for personalized responses
+- [Feedback System](/concepts/feedback-system) - Collect feedback from visitors

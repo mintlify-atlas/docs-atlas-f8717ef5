@@ -1,0 +1,351 @@
+---
+title: useSendMessage
+description: Send visitor messages with optimistic updates and file upload support
+---
+
+The `useSendMessage` hook provides a mutation-style interface for sending visitor messages. It handles optimistic pending conversations, file uploads, and exposes react-query-like mutation state.
+
+## Signature
+
+```typescript
+function useSendMessage(
+  options?: UseSendMessageOptions
+): UseSendMessageResult
+```
+
+## Parameters
+
+<ParamField path="options" type="UseSendMessageOptions">
+  <Expandable title="properties">
+    <ParamField path="client" type="CossistantClient">
+      Optional client instance to use instead of the one from context.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Value
+
+<ResponseField name="mutate" type="function">
+  Fire-and-forget mutation that sends a message. Errors are swallowed.
+
+  ```typescript
+  (options: SendMessageOptions) => void
+  ```
+</ResponseField>
+
+<ResponseField name="mutateAsync" type="function">
+  Async mutation that sends a message and returns a promise.
+
+  ```typescript
+  (options: SendMessageOptions) => Promise<SendMessageResult | null>
+  ```
+</ResponseField>
+
+<ResponseField name="isPending" type="boolean">
+  Whether a message send operation is currently in progress.
+</ResponseField>
+
+<ResponseField name="isUploading" type="boolean">
+  Whether files are currently being uploaded (subset of isPending).
+</ResponseField>
+
+<ResponseField name="error" type="Error | null">
+  Error object if the last send failed, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="reset" type="function">
+  Reset error and pending states.
+
+  ```typescript
+  () => void
+  ```
+</ResponseField>
+
+## SendMessageOptions
+
+<ParamField path="conversationId" type="string | null">
+  The conversation ID to send the message to. If `null` or omitted, a new conversation will be created.
+</ParamField>
+
+<ParamField path="message" type="string" required>
+  The message text to send. Can be empty if files are provided.
+</ParamField>
+
+<ParamField path="files" type="File[]">
+  Array of files to attach to the message. Files are uploaded before the message is sent.
+</ParamField>
+
+<ParamField path="defaultTimelineItems" type="TimelineItem[]">
+  Default timeline items to include when creating a new conversation.
+</ParamField>
+
+<ParamField path="visitorId" type="string">
+  Optional visitor ID. Defaults to the current visitor from context.
+</ParamField>
+
+<ParamField path="messageId" type="string">
+  Optional message ID. If not provided, a ULID will be generated automatically.
+</ParamField>
+
+<ParamField path="onSuccess" type="function">
+  Callback invoked after successful send.
+
+  ```typescript
+  (conversationId: string, messageId: string) => void
+  ```
+</ParamField>
+
+<ParamField path="onError" type="function">
+  Callback invoked if send fails.
+
+  ```typescript
+  (error: Error) => void
+  ```
+</ParamField>
+
+<ParamField path="onConversationInitiated" type="function">
+  Called immediately after a new conversation is initiated (before API call). Use this to immediately switch the UI to the new conversation ID for proper optimistic updates display.
+
+  ```typescript
+  (conversationId: string) => void
+  ```
+</ParamField>
+
+## Usage Example
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+
+function MessageComposer({ conversationId }: { conversationId?: string }) {
+  const [message, setMessage] = useState('');
+  const { mutate, isPending, error } = useSendMessage();
+
+  const handleSend = () => {
+    if (!message.trim()) return;
+
+    mutate({
+      conversationId: conversationId || null,
+      message,
+      onSuccess: (convId, msgId) => {
+        console.log(`Message ${msgId} sent to conversation ${convId}`);
+        setMessage(''); // Clear input
+      },
+      onError: (err) => {
+        console.error('Failed to send message:', err);
+      },
+    });
+  };
+
+  return (
+    <div>
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        disabled={isPending}
+      />
+      <button onClick={handleSend} disabled={isPending || !message.trim()}>
+        {isPending ? 'Sending...' : 'Send'}
+      </button>
+      {error && <div>Error: {error.message}</div>}
+    </div>
+  );
+}
+```
+
+## Sending with Files
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+import { useState } from 'react';
+
+function MessageWithFiles({ conversationId }: { conversationId: string }) {
+  const [message, setMessage] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
+  const { mutate, isPending, isUploading } = useSendMessage();
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setFiles(Array.from(e.target.files));
+    }
+  };
+
+  const handleSend = () => {
+    mutate({
+      conversationId,
+      message,
+      files,
+      onSuccess: () => {
+        setMessage('');
+        setFiles([]);
+      },
+    });
+  };
+
+  return (
+    <div>
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        placeholder="Type a message..."
+      />
+      <input
+        type="file"
+        multiple
+        onChange={handleFileChange}
+        disabled={isPending}
+      />
+      {files.length > 0 && (
+        <div>
+          <p>Selected files:</p>
+          <ul>
+            {files.map((file, i) => (
+              <li key={i}>{file.name}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <button
+        onClick={handleSend}
+        disabled={isPending || (!message.trim() && files.length === 0)}
+      >
+        {isUploading ? 'Uploading...' : isPending ? 'Sending...' : 'Send'}
+      </button>
+    </div>
+  );
+}
+```
+
+## Creating a New Conversation
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+import { useState } from 'react';
+
+function NewConversation() {
+  const [message, setMessage] = useState('');
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const { mutate, isPending } = useSendMessage();
+
+  const handleSend = () => {
+    mutate({
+      conversationId: null, // Create new conversation
+      message,
+      onConversationInitiated: (newConvId) => {
+        // Immediately update UI with new conversation ID
+        setConversationId(newConvId);
+        console.log('New conversation initiated:', newConvId);
+      },
+      onSuccess: (convId, msgId) => {
+        console.log('Message sent successfully:', msgId);
+        setMessage('');
+      },
+    });
+  };
+
+  return (
+    <div>
+      {conversationId && <p>Conversation ID: {conversationId}</p>}
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
+      <button onClick={handleSend} disabled={isPending}>
+        {isPending ? 'Sending...' : 'Start Conversation'}
+      </button>
+    </div>
+  );
+}
+```
+
+## Using mutateAsync
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+import { useState } from 'react';
+
+function AsyncMessageSend({ conversationId }: { conversationId: string }) {
+  const [message, setMessage] = useState('');
+  const { mutateAsync, isPending, error } = useSendMessage();
+
+  const handleSend = async () => {
+    try {
+      const result = await mutateAsync({
+        conversationId,
+        message,
+      });
+
+      if (result) {
+        console.log('Message sent:', result.messageId);
+        console.log('Conversation:', result.conversationId);
+        setMessage('');
+      }
+    } catch (err) {
+      console.error('Failed to send:', err);
+    }
+  };
+
+  return (
+    <div>
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
+      <button onClick={handleSend} disabled={isPending}>
+        Send
+      </button>
+      {error && <p>Error: {error.message}</p>}
+    </div>
+  );
+}
+```
+
+## Error Handling and Reset
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+import { useState } from 'react';
+
+function MessageWithErrorHandling({ conversationId }: { conversationId: string }) {
+  const [message, setMessage] = useState('');
+  const { mutate, isPending, error, reset } = useSendMessage();
+
+  const handleSend = () => {
+    mutate({
+      conversationId,
+      message,
+      onSuccess: () => {
+        setMessage('');
+        reset(); // Clear any previous errors
+      },
+    });
+  };
+
+  return (
+    <div>
+      {error && (
+        <div style={{ background: 'red', color: 'white', padding: '10px' }}>
+          <p>{error.message}</p>
+          <button onClick={reset}>Dismiss</button>
+        </div>
+      )}
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
+      <button onClick={handleSend} disabled={isPending}>
+        Send
+      </button>
+    </div>
+  );
+}
+```
+
+## Notes
+
+- The hook validates files before uploading (file size, count, type)
+- Files are uploaded to S3 via presigned URLs before the message is sent
+- The `isUploading` flag is set during file upload, while `isPending` covers the entire operation
+- Empty messages are allowed if files are attached
+- When creating a new conversation, the `onConversationInitiated` callback fires immediately with the generated conversation ID
+- Use `mutate` for fire-and-forget operations, `mutateAsync` for promise-based flows
+- The hook automatically handles optimistic updates in the store

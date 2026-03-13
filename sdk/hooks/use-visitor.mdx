@@ -1,0 +1,331 @@
+---
+title: useVisitor
+description: Access and manage the current visitor's profile and metadata
+---
+
+The `useVisitor` hook exposes the current visitor plus helpers to identify and update metadata. Note that metadata is stored on contacts, not visitors. When you call `setVisitorMetadata`, it will update the contact metadata if the visitor has been identified. If not, you must call `identify()` first.
+
+## Signature
+
+```typescript
+function useVisitor(): UseVisitorReturn
+```
+
+## Return Value
+
+<ResponseField name="visitor" type="PublicVisitor | null">
+  The current visitor object containing:
+  - `id`: Visitor's unique identifier (ULID)
+  - `isBlocked`: Whether the visitor is blocked
+  - `language`: Visitor's preferred language
+  - `contact`: Contact information if identified (includes `id`, `name`, `email`, `image`, `metadataHash`)
+</ResponseField>
+
+<ResponseField name="setVisitorMetadata" type="function">
+  Updates the visitor's contact metadata. The visitor must be identified first.
+
+  ```typescript
+  (metadata: VisitorMetadata) => Promise<VisitorResponse | null>
+  ```
+
+  Where `VisitorMetadata` is:
+  ```typescript
+  Record<string, string | number | boolean | null>
+  ```
+</ResponseField>
+
+<ResponseField name="identify" type="function">
+  Identifies the visitor by linking them to a contact record.
+
+  ```typescript
+  (params: {
+    externalId?: string;
+    email?: string;
+    name?: string;
+    image?: string;
+    metadata?: Record<string, unknown>;
+  }) => Promise<{ contactId: string; visitorId: string } | null>
+  ```
+</ResponseField>
+
+## Usage Example
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+
+function VisitorProfile() {
+  const { visitor, identify, setVisitorMetadata } = useVisitor();
+
+  if (!visitor) {
+    return <div>No visitor session</div>;
+  }
+
+  return (
+    <div>
+      <h2>Visitor Profile</h2>
+      <p>ID: {visitor.id}</p>
+      <p>Language: {visitor.language}</p>
+      <p>Blocked: {visitor.isBlocked ? 'Yes' : 'No'}</p>
+      
+      {visitor.contact ? (
+        <div>
+          <h3>Contact Info</h3>
+          <p>Name: {visitor.contact.name}</p>
+          <p>Email: {visitor.contact.email}</p>
+          {visitor.contact.image && (
+            <img src={visitor.contact.image} alt="Profile" />
+          )}
+        </div>
+      ) : (
+        <p>Visitor not identified</p>
+      )}
+    </div>
+  );
+}
+```
+
+## Identifying a Visitor
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useState } from 'react';
+
+function IdentifyForm() {
+  const { visitor, identify } = useVisitor();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleIdentify = async () => {
+    setLoading(true);
+    try {
+      const result = await identify({
+        email,
+        name,
+        metadata: {
+          plan: 'premium',
+          signupDate: new Date().toISOString(),
+        },
+      });
+
+      if (result) {
+        console.log('Visitor identified:', result.contactId);
+      }
+    } catch (error) {
+      console.error('Failed to identify visitor:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (visitor?.contact) {
+    return <div>Already identified as {visitor.contact.name}</div>;
+  }
+
+  return (
+    <div>
+      <h3>Identify Yourself</h3>
+      <input
+        type="text"
+        placeholder="Name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <input
+        type="email"
+        placeholder="Email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <button onClick={handleIdentify} disabled={loading || !email}>
+        {loading ? 'Identifying...' : 'Identify'}
+      </button>
+    </div>
+  );
+}
+```
+
+## Updating Visitor Metadata
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+
+function UpdateMetadata() {
+  const { visitor, setVisitorMetadata } = useVisitor();
+
+  const updatePlan = async (plan: string) => {
+    const result = await setVisitorMetadata({ plan });
+    if (result) {
+      console.log('Metadata updated');
+    }
+  };
+
+  if (!visitor?.contact) {
+    return <div>Please identify yourself first</div>;
+  }
+
+  return (
+    <div>
+      <h3>Update Your Plan</h3>
+      <button onClick={() => updatePlan('free')}>Free</button>
+      <button onClick={() => updatePlan('pro')}>Pro</button>
+      <button onClick={() => updatePlan('enterprise')}>Enterprise</button>
+    </div>
+  );
+}
+```
+
+## Tracking Custom Metadata
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function TrackUserActivity() {
+  const { visitor, setVisitorMetadata } = useVisitor();
+
+  useEffect(() => {
+    if (visitor?.contact) {
+      // Track page views
+      setVisitorMetadata({
+        lastPageView: window.location.pathname,
+        lastActiveAt: new Date().toISOString(),
+        pageViewCount: (visitor.contact.metadataHash?.pageViewCount || 0) + 1,
+      });
+    }
+  }, [visitor?.contact]);
+
+  return null; // Background tracking component
+}
+```
+
+## Complete Identification Flow
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useState } from 'react';
+
+function CompleteIdentificationFlow() {
+  const { visitor, identify, setVisitorMetadata } = useVisitor();
+  const [step, setStep] = useState<'identify' | 'metadata' | 'complete'>('identify');
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    externalId: '',
+  });
+
+  const handleIdentify = async () => {
+    const result = await identify({
+      email: formData.email,
+      name: formData.name,
+      externalId: formData.externalId,
+    });
+
+    if (result) {
+      console.log('Identified with contact ID:', result.contactId);
+      setStep('metadata');
+    }
+  };
+
+  const handleSetMetadata = async () => {
+    await setVisitorMetadata({
+      accountType: 'trial',
+      onboardingComplete: false,
+      source: 'website',
+    });
+    setStep('complete');
+  };
+
+  if (step === 'complete') {
+    return (
+      <div>
+        <h2>Welcome, {visitor?.contact?.name}!</h2>
+        <p>Your profile is all set up.</p>
+      </div>
+    );
+  }
+
+  if (step === 'metadata') {
+    return (
+      <div>
+        <h2>Setting up your profile...</h2>
+        <button onClick={handleSetMetadata}>Continue</button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h2>Create Your Profile</h2>
+      <input
+        placeholder="Name"
+        value={formData.name}
+        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+      />
+      <input
+        placeholder="Email"
+        value={formData.email}
+        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+      />
+      <input
+        placeholder="External ID (optional)"
+        value={formData.externalId}
+        onChange={(e) => setFormData({ ...formData, externalId: e.target.value })}
+      />
+      <button onClick={handleIdentify}>Continue</button>
+    </div>
+  );
+}
+```
+
+## Error Handling
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useState } from 'react';
+
+function VisitorWithErrorHandling() {
+  const { visitor, identify, setVisitorMetadata } = useVisitor();
+  const [error, setError] = useState<string | null>(null);
+
+  const safeIdentify = async (email: string, name: string) => {
+    setError(null);
+    const result = await identify({ email, name });
+    
+    if (!result) {
+      setError('Failed to identify visitor. Please try again.');
+    }
+    return result;
+  };
+
+  const safeUpdateMetadata = async (metadata: Record<string, unknown>) => {
+    if (!visitor?.contact) {
+      setError('Cannot update metadata. Visitor not identified.');
+      return null;
+    }
+
+    const result = await setVisitorMetadata(metadata);
+    if (!result) {
+      setError('Failed to update metadata. Please try again.');
+    }
+    return result;
+  };
+
+  return (
+    <div>
+      {error && <div style={{ color: 'red' }}>{error}</div>}
+      {/* Your UI components */}
+    </div>
+  );
+}
+```
+
+## Notes
+
+- The `visitor` object is `null` if there's no active visitor session
+- Metadata is stored on contacts, not directly on visitors
+- You must call `identify()` before you can use `setVisitorMetadata()`
+- Metadata values can be strings, numbers, booleans, or null
+- Both `identify()` and `setVisitorMetadata()` return `null` if the operation fails (e.g., no visitor session)
+- The hook automatically logs warnings to the console when operations are attempted without a visitor session
+- External IDs can be used to link visitors to users in your own system

@@ -1,0 +1,289 @@
+---
+title: useConversations
+description: Fetch and subscribe to the authenticated visitor's conversation list
+---
+
+The `useConversations` hook fetches and subscribes to the authenticated visitor's conversation list. It keeps the store in sync with the REST client and exposes pagination metadata plus a `refetch` helper for manual refreshes.
+
+## Signature
+
+```typescript
+function useConversations(
+  options?: UseConversationsOptions
+): UseConversationsResult
+```
+
+## Parameters
+
+<ParamField path="options" type="UseConversationsOptions">
+  Filtering and lifecycle controls for the query.
+
+  <Expandable title="properties">
+    <ParamField path="limit" type="number" default="6">
+      Number of conversations per page (1-100).
+    </ParamField>
+
+    <ParamField path="page" type="number" default="1">
+      Page number for pagination (minimum 1).
+    </ParamField>
+
+    <ParamField path="status" type="'open' | 'closed'">
+      Filter conversations by status.
+    </ParamField>
+
+    <ParamField path="orderBy" type="'createdAt' | 'updatedAt'" default="'updatedAt'">
+      Field to order conversations by.
+    </ParamField>
+
+    <ParamField path="order" type="'asc' | 'desc'" default="'desc'">
+      Order direction.
+    </ParamField>
+
+    <ParamField path="enabled" type="boolean" default="true">
+      Whether to enable the query. Set to `false` to pause fetching.
+    </ParamField>
+
+    <ParamField path="refetchInterval" type="number | false" default="false">
+      Interval in milliseconds for automatic refetching. Set to `false` to disable.
+    </ParamField>
+
+    <ParamField path="refetchOnWindowFocus" type="boolean" default="true">
+      Whether to refetch when the window regains focus.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Value
+
+<ResponseField name="conversations" type="Conversation[]">
+  Array of conversation objects for the authenticated visitor.
+</ResponseField>
+
+<ResponseField name="pagination" type="ConversationPagination | null">
+  Pagination metadata including:
+  - `page`: Current page number
+  - `limit`: Number of items per page
+  - `total`: Total number of conversations
+  - `totalPages`: Total number of pages
+  - `hasMore`: Whether there are more pages available
+</ResponseField>
+
+<ResponseField name="isLoading" type="boolean">
+  Loading state. Returns `false` if conversations are already cached.
+</ResponseField>
+
+<ResponseField name="error" type="Error | null">
+  Error object if the request failed, otherwise `null`.
+</ResponseField>
+
+<ResponseField name="refetch" type="function">
+  Function to manually refetch conversations with optional override parameters.
+
+  ```typescript
+  (args?: Partial<ListConversationsRequest>) => Promise<ListConversationsResponse | undefined>
+  ```
+</ResponseField>
+
+## Usage Example
+
+```tsx
+import { useConversations } from '@cossistant/react';
+
+function ConversationsList() {
+  const { conversations, pagination, isLoading, error } = useConversations({
+    limit: 10,
+    status: 'open',
+    orderBy: 'updatedAt',
+    order: 'desc',
+  });
+
+  if (isLoading) {
+    return <div>Loading conversations...</div>;
+  }
+
+  if (error) {
+    return <div>Error: {error.message}</div>;
+  }
+
+  return (
+    <div>
+      <h2>Conversations</h2>
+      {conversations.length === 0 ? (
+        <p>No conversations yet</p>
+      ) : (
+        <ul>
+          {conversations.map((conversation) => (
+            <li key={conversation.id}>
+              <h3>{conversation.title || 'Untitled'}</h3>
+              <p>Status: {conversation.status}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pagination && (
+        <div>
+          <p>
+            Page {pagination.page} of {pagination.totalPages}
+          </p>
+          <p>Total: {pagination.total} conversations</p>
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+## Pagination Example
+
+```tsx
+import { useState } from 'react';
+import { useConversations } from '@cossistant/react';
+
+function PaginatedConversations() {
+  const [page, setPage] = useState(1);
+  const limit = 10;
+
+  const { conversations, pagination, isLoading } = useConversations({
+    page,
+    limit,
+  });
+
+  const handleNextPage = () => {
+    if (pagination?.hasMore) {
+      setPage(page + 1);
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (page > 1) {
+      setPage(page - 1);
+    }
+  };
+
+  return (
+    <div>
+      {isLoading ? (
+        <p>Loading...</p>
+      ) : (
+        <>
+          {conversations.map((conv) => (
+            <div key={conv.id}>{conv.title}</div>
+          ))}
+          <div>
+            <button onClick={handlePrevPage} disabled={page === 1}>
+              Previous
+            </button>
+            <span>
+              Page {page} of {pagination?.totalPages || 1}
+            </span>
+            <button onClick={handleNextPage} disabled={!pagination?.hasMore}>
+              Next
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+```
+
+## Filtering by Status
+
+```tsx
+import { useState } from 'react';
+import { useConversations } from '@cossistant/react';
+
+type ConversationStatus = 'open' | 'closed' | undefined;
+
+function FilteredConversations() {
+  const [statusFilter, setStatusFilter] = useState<ConversationStatus>('open');
+
+  const { conversations, isLoading } = useConversations({
+    status: statusFilter,
+  });
+
+  return (
+    <div>
+      <div>
+        <button onClick={() => setStatusFilter(undefined)}>All</button>
+        <button onClick={() => setStatusFilter('open')}>Open</button>
+        <button onClick={() => setStatusFilter('closed')}>Closed</button>
+      </div>
+      {isLoading ? (
+        <p>Loading...</p>
+      ) : (
+        <ul>
+          {conversations.map((conv) => (
+            <li key={conv.id}>{conv.title}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+```
+
+## Auto-refresh with Polling
+
+```tsx
+import { useConversations } from '@cossistant/react';
+
+function LiveConversations() {
+  const { conversations, isLoading } = useConversations({
+    // Refetch every 30 seconds
+    refetchInterval: 30000,
+    // Also refetch when window regains focus
+    refetchOnWindowFocus: true,
+  });
+
+  return (
+    <div>
+      {isLoading && <span>Updating...</span>}
+      <ul>
+        {conversations.map((conv) => (
+          <li key={conv.id}>{conv.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+## Manual Refetch
+
+```tsx
+import { useConversations } from '@cossistant/react';
+
+function RefetchableConversations() {
+  const { conversations, refetch, isLoading } = useConversations();
+
+  const handleRefresh = async () => {
+    // Refetch with same parameters
+    await refetch();
+
+    // Or override parameters
+    await refetch({ status: 'open', page: 1 });
+  };
+
+  return (
+    <div>
+      <button onClick={handleRefresh} disabled={isLoading}>
+        {isLoading ? 'Refreshing...' : 'Refresh'}
+      </button>
+      <ul>
+        {conversations.map((conv) => (
+          <li key={conv.id}>{conv.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+## Notes
+
+- The hook automatically caches conversations in the store
+- The `isLoading` state is `false` if conversations are already cached, even during background refetches
+- The hook only refetches on mount if the conversation list is empty
+- Pagination state is maintained in the store alongside conversation data
+- Changing filter options (status, page, etc.) will trigger a new request

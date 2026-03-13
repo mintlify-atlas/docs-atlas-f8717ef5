@@ -1,0 +1,452 @@
+---
+title: 'Visitors'
+description: 'Manage visitor information and metadata'
+icon: 'user'
+---
+
+## Overview
+
+The Visitors API allows you to retrieve and update visitor information, including browser details, device information, location data, and custom contact metadata.
+
+## Get Visitor Information
+
+<ParamField path="GET /visitors/:id" type="endpoint">
+  Retrieve visitor information by visitor ID.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The visitor ID
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  Visitor ID
+</ResponseField>
+
+<ResponseField name="websiteId" type="string">
+  Website ID
+</ResponseField>
+
+<ResponseField name="organizationId" type="string">
+  Organization ID
+</ResponseField>
+
+<ResponseField name="browser" type="string">
+  Browser name (e.g., "Chrome", "Firefox")
+</ResponseField>
+
+<ResponseField name="browserVersion" type="string">
+  Browser version
+</ResponseField>
+
+<ResponseField name="os" type="string">
+  Operating system (e.g., "Windows", "macOS", "iOS")
+</ResponseField>
+
+<ResponseField name="osVersion" type="string">
+  OS version
+</ResponseField>
+
+<ResponseField name="device" type="string">
+  Device name or model
+</ResponseField>
+
+<ResponseField name="deviceType" type="string">
+  Device type: "desktop", "mobile", "tablet"
+</ResponseField>
+
+<ResponseField name="ip" type="string">
+  IP address
+</ResponseField>
+
+<ResponseField name="city" type="string">
+  City name
+</ResponseField>
+
+<ResponseField name="region" type="string">
+  Region or state
+</ResponseField>
+
+<ResponseField name="country" type="string">
+  Country name
+</ResponseField>
+
+<ResponseField name="countryCode" type="string">
+  ISO 3166-1 alpha-2 country code (e.g., "US", "GB")
+</ResponseField>
+
+<ResponseField name="latitude" type="number">
+  Latitude coordinate
+</ResponseField>
+
+<ResponseField name="longitude" type="number">
+  Longitude coordinate
+</ResponseField>
+
+<ResponseField name="language" type="string">
+  Preferred language (e.g., "en-US")
+</ResponseField>
+
+<ResponseField name="timezone" type="string">
+  Timezone (e.g., "America/New_York")
+</ResponseField>
+
+<ResponseField name="screenResolution" type="string">
+  Screen resolution (e.g., "1920x1080")
+</ResponseField>
+
+<ResponseField name="viewport" type="string">
+  Viewport size (e.g., "1280x720")
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 timestamp
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string">
+  ISO 8601 timestamp
+</ResponseField>
+
+<ResponseField name="lastSeenAt" type="string">
+  ISO 8601 timestamp of last activity
+</ResponseField>
+
+<ResponseField name="isBlocked" type="boolean">
+  Whether the visitor is blocked
+</ResponseField>
+
+<ResponseField name="blockedAt" type="string">
+  When the visitor was blocked (if applicable)
+</ResponseField>
+
+<ResponseField name="attribution" type="object">
+  First-touch attribution data
+
+  <ResponseField name="source" type="string">
+    Traffic source (e.g., "google", "direct")
+  </ResponseField>
+
+  <ResponseField name="medium" type="string">
+    Traffic medium (e.g., "organic", "referral")
+  </ResponseField>
+
+  <ResponseField name="campaign" type="string">
+    Campaign name
+  </ResponseField>
+
+  <ResponseField name="referrer" type="string">
+    Referrer URL
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="currentPage" type="object">
+  Current page information
+
+  <ResponseField name="url" type="string">
+    Page URL
+  </ResponseField>
+
+  <ResponseField name="title" type="string">
+    Page title
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET https://api.cossistant.com/v1/visitors/01JG000000000000000000000 \
+  -H "X-Public-Key: pk_test_xxx"
+```
+
+### Example Response
+
+```json
+{
+  "id": "01JG000000000000000000000",
+  "websiteId": "01JG222222222222222222222",
+  "organizationId": "01JG777777777777777777777",
+  "browser": "Chrome",
+  "browserVersion": "122.0.0.0",
+  "os": "macOS",
+  "osVersion": "14.3.0",
+  "device": "MacBook Pro",
+  "deviceType": "desktop",
+  "ip": "203.0.113.45",
+  "city": "San Francisco",
+  "region": "California",
+  "country": "United States",
+  "countryCode": "US",
+  "latitude": 37.7749,
+  "longitude": -122.4194,
+  "language": "en-US",
+  "timezone": "America/Los_Angeles",
+  "screenResolution": "2560x1440",
+  "viewport": "1440x900",
+  "createdAt": "2024-03-13T10:00:00.000Z",
+  "updatedAt": "2024-03-13T10:30:00.000Z",
+  "lastSeenAt": "2024-03-13T10:30:00.000Z",
+  "isBlocked": false,
+  "blockedAt": null,
+  "attribution": {
+    "source": "google",
+    "medium": "organic",
+    "campaign": null,
+    "referrer": "https://google.com"
+  },
+  "currentPage": {
+    "url": "https://example.com/pricing",
+    "title": "Pricing - Example Company"
+  },
+  "contact": null
+}
+```
+
+---
+
+## Update Visitor Information
+
+<ParamField path="PATCH /visitors/:id" type="endpoint">
+  Update visitor's browser, device, and location data.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The visitor ID
+</ParamField>
+
+### Request Body
+
+All fields are optional. Only include fields you want to update.
+
+<ParamField body="browser" type="string" optional>
+  Browser name
+</ParamField>
+
+<ParamField body="browserVersion" type="string" optional>
+  Browser version
+</ParamField>
+
+<ParamField body="os" type="string" optional>
+  Operating system
+</ParamField>
+
+<ParamField body="osVersion" type="string" optional>
+  OS version
+</ParamField>
+
+<ParamField body="device" type="string" optional>
+  Device name or model
+</ParamField>
+
+<ParamField body="deviceType" type="string" optional>
+  Device type: "desktop", "mobile", "tablet"
+</ParamField>
+
+<ParamField body="language" type="string" optional>
+  Preferred language (e.g., "en-US")
+</ParamField>
+
+<ParamField body="timezone" type="string" optional>
+  Timezone (e.g., "America/New_York")
+</ParamField>
+
+<ParamField body="screenResolution" type="string" optional>
+  Screen resolution (e.g., "1920x1080")
+</ParamField>
+
+<ParamField body="viewport" type="string" optional>
+  Viewport size (e.g., "1280x720")
+</ParamField>
+
+<ParamField body="city" type="string" optional>
+  City name
+</ParamField>
+
+<ParamField body="region" type="string" optional>
+  Region or state
+</ParamField>
+
+<ParamField body="country" type="string" optional>
+  Country name
+</ParamField>
+
+<ParamField body="countryCode" type="string" optional>
+  ISO 3166-1 alpha-2 country code (e.g., "US", "GB")
+</ParamField>
+
+<ParamField body="latitude" type="number" optional>
+  Latitude coordinate
+</ParamField>
+
+<ParamField body="longitude" type="number" optional>
+  Longitude coordinate
+</ParamField>
+
+<ParamField body="attribution" type="object" optional>
+  First-touch attribution data (preserved from first visit)
+
+  <ParamField body="attribution.source" type="string" optional>
+    Traffic source
+  </ParamField>
+
+  <ParamField body="attribution.medium" type="string" optional>
+    Traffic medium
+  </ParamField>
+
+  <ParamField body="attribution.campaign" type="string" optional>
+    Campaign name
+  </ParamField>
+
+  <ParamField body="attribution.referrer" type="string" optional>
+    Referrer URL
+  </ParamField>
+</ParamField>
+
+<ParamField body="currentPage" type="object" optional>
+  Current page information
+
+  <ParamField body="currentPage.url" type="string" optional>
+    Page URL
+  </ParamField>
+
+  <ParamField body="currentPage.title" type="string" optional>
+    Page title
+  </ParamField>
+</ParamField>
+
+### Response
+
+Returns the updated visitor object.
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.cossistant.com/v1/visitors/01JG000000000000000000000 \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currentPage": {
+      "url": "https://example.com/contact",
+      "title": "Contact Us - Example Company"
+    },
+    "viewport": "1440x900"
+  }'
+```
+
+---
+
+## Update Contact Metadata
+
+<ParamField path="PATCH /visitors/:id/metadata" type="endpoint">
+  Update custom contact metadata for a visitor. The visitor must be identified first via the `/contacts/identify` endpoint.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The visitor ID
+</ParamField>
+
+### Request Body
+
+<ParamField body="metadata" type="object" required>
+  Custom metadata object with any key-value pairs
+
+  Example:
+  ```json
+  {
+    "company": "Acme Inc",
+    "role": "Engineering Manager",
+    "plan": "enterprise",
+    "customField": "value"
+  }
+  ```
+</ParamField>
+
+### Response
+
+Returns the visitor object (metadata is stored on the contact record).
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.cossistant.com/v1/visitors/01JG000000000000000000000/metadata \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "metadata": {
+      "company": "Acme Inc",
+      "role": "Engineering Manager",
+      "plan": "enterprise",
+      "mrr": 499,
+      "signupDate": "2024-01-15"
+    }
+  }'
+```
+
+### Important Notes
+
+1. **Requires Contact**: The visitor must be identified (linked to a contact) before you can update metadata. Use the `/contacts/identify` endpoint first.
+
+2. **Merge Behavior**: Metadata is merged, not replaced. New fields are added, existing fields are updated, and omitted fields are preserved.
+
+3. **Data Types**: Metadata supports strings, numbers, booleans, arrays, and nested objects.
+
+4. **Use Cases**:
+   - Store user properties (plan type, account status)
+   - Track custom fields (industry, company size)
+   - Record important dates (trial end, subscription start)
+   - Save preferences and settings
+
+### Error Responses
+
+<ResponseField name="400 Bad Request" type="error">
+  Visitor is not identified (not linked to a contact)
+
+  ```json
+  {
+    "error": "BAD_REQUEST",
+    "message": "Visitor is not identified. Please use the /contacts/identify endpoint first to create a contact for this visitor."
+  }
+  ```
+</ResponseField>
+
+---
+
+## Location Data
+
+Cossistant automatically enriches visitor location data using:
+
+1. **Edge headers**: Cloudflare and Vercel edge headers provide city, region, country, and coordinates
+2. **IP geolocation**: Fallback to IP-based location when edge headers are unavailable
+3. **Timezone inference**: Derives location hints from browser timezone
+4. **Country code normalization**: Ensures valid ISO 3166-1 alpha-2 codes
+
+You can override any location field in the PATCH request.
+
+## Attribution Tracking
+
+Attribution data captures the **first-touch** source of how the visitor found your site:
+
+- **source**: The traffic source (e.g., "google", "facebook", "direct")
+- **medium**: The traffic medium (e.g., "organic", "cpc", "email", "referral")
+- **campaign**: The campaign name (from UTM parameters)
+- **referrer**: The full referrer URL
+
+Attribution is preserved from the first visit and never overwritten, providing accurate first-touch attribution for analytics.
+
+## Best Practices
+
+1. **Track page views**: Update `currentPage` whenever the visitor navigates to show real-time activity
+
+2. **Enrich profiles**: Use metadata to store custom user properties for personalization
+
+3. **Identify early**: Call `/contacts/identify` as soon as you have the visitor's email to link their sessions
+
+4. **Privacy-friendly**: All location data is derived from network information, not device GPS
+
+5. **Real-time updates**: Update visitor data frequently to provide agents with current context

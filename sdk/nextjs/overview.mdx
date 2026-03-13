@@ -1,0 +1,328 @@
+---
+title: Next.js SDK Overview
+description: Complete reference for @cossistant/next package exports and Next.js-specific features
+---
+
+The `@cossistant/next` package is a Next.js-optimized wrapper around `@cossistant/react` that provides first-class support for Next.js App Router, Server Components, and the Pages Router.
+
+## Installation
+
+<CodeGroup>
+  ```bash npm
+  npm install @cossistant/next
+  ```
+
+  ```bash yarn
+  yarn add @cossistant/next
+  ```
+
+  ```bash pnpm
+  pnpm add @cossistant/next
+  ```
+
+  ```bash bun
+  bun add @cossistant/next
+  ```
+</CodeGroup>
+
+## Compatibility
+
+The Next.js SDK supports:
+
+- **Next.js versions:** 13.5.2+, 14.x, 15.x, and 16.x
+- **React versions:** 18.x and 19.x
+- **App Router** (Next.js 13+)
+- **Pages Router** (Next.js 12+)
+
+<Info>
+  All components are marked with `"use client"` directives internally, so you don't need to add them yourself when importing.
+</Info>
+
+## Package exports
+
+The `@cossistant/next` package re-exports all functionality from `@cossistant/react` with Next.js optimizations:
+
+### Main exports
+
+```typescript
+import {
+  // Core components
+  SupportProvider,
+  Support,
+  IdentifySupportVisitor,
+  SupportConfig,
+  
+  // Hooks
+  useSupport,
+  useSupportHandle,
+  useSupportEvents,
+  useWebSocket,
+  useRealtime,
+  useFeedback,
+  
+  // Primitives namespace
+  Primitives,
+} from "@cossistant/next";
+```
+
+### Specialized exports
+
+```typescript
+// Feedback system
+import { FeedbackWidget } from "@cossistant/next/feedback";
+
+// Primitives for custom UIs
+import { Trigger, Window, Content } from "@cossistant/next/primitives";
+
+// Support widget internals
+import { Text, useSupportText } from "@cossistant/next/support";
+
+// Realtime WebSocket hooks
+import { useRealtime } from "@cossistant/next/realtime";
+
+// Utilities
+import { cn, formatTime } from "@cossistant/next/utils";
+```
+
+### CSS imports
+
+```typescript
+// Plain CSS (works with any setup)
+import "@cossistant/next/styles.css";
+
+// Tailwind v4 source (for theme customization)
+import "@cossistant/next/support.css";
+```
+
+## Differences from @cossistant/react
+
+The Next.js SDK is a thin wrapper that adds Next.js-specific optimizations:
+
+<CardGroup cols={2}>
+  <Card title="Client Directives" icon="quote-left">
+    All exports are automatically marked with `"use client"` so components work seamlessly in Server Components
+  </Card>
+  
+  <Card title="Environment Variables" icon="key">
+    Automatic detection of `NEXT_PUBLIC_COSSISTANT_API_KEY` environment variable
+  </Card>
+  
+  <Card title="SSR Compatible" icon="server">
+    Safe hydration and no server-side rendering issues
+  </Card>
+  
+  <Card title="App Router Ready" icon="route">
+    Works with Server Components, Server Actions, and Route Handlers
+  </Card>
+</CardGroup>
+
+## Core components
+
+### SupportProvider
+
+Wrap your application to enable support functionality. Place this in your root layout for App Router or `_app.tsx` for Pages Router.
+
+```tsx
+import { SupportProvider } from "@cossistant/next";
+
+export default function RootLayout({ children }) {
+  return (
+    <html>
+      <body>
+        <SupportProvider
+          publicKey={process.env.NEXT_PUBLIC_COSSISTANT_API_KEY}
+          defaultOpen={false}
+          autoConnect={true}
+        >
+          {children}
+        </SupportProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+**Props:**
+
+<ParamField path="publicKey" type="string">
+  Your Cossistant public API key. Defaults to `NEXT_PUBLIC_COSSISTANT_API_KEY` environment variable.
+</ParamField>
+
+<ParamField path="defaultOpen" type="boolean" default="false">
+  Whether the support widget should be open by default on page load.
+</ParamField>
+
+<ParamField path="autoConnect" type="boolean" default="true">
+  Whether to automatically connect to the WebSocket server.
+</ParamField>
+
+<ParamField path="apiUrl" type="string" default="https://api.cossistant.com/v1">
+  Override the default API endpoint URL.
+</ParamField>
+
+<ParamField path="wsUrl" type="string" default="wss://api.cossistant.com/ws">
+  Override the default WebSocket endpoint URL.
+</ParamField>
+
+<ParamField path="size" type="'normal' | 'larger'" default="normal">
+  Control the size of the support widget.
+</ParamField>
+
+### Support
+
+The prebuilt support widget component with full UI.
+
+```tsx
+import { Support } from "@cossistant/next";
+
+export default function Page() {
+  return <Support />;
+}
+```
+
+### IdentifySupportVisitor
+
+Identify visitors with user data. This component works great with Server Components to fetch user data server-side.
+
+```tsx
+import { IdentifySupportVisitor } from "@cossistant/next";
+
+export default async function Layout({ children }) {
+  const user = await getUser(); // Server-side data fetch
+  
+  return (
+    <>
+      {user && (
+        <IdentifySupportVisitor
+          externalId={user.id}
+          email={user.email}
+          name={user.name}
+          metadata={{ plan: user.plan }}
+        />
+      )}
+      {children}
+    </>
+  );
+}
+```
+
+### SupportConfig
+
+Dynamically configure the support widget behavior per page or layout.
+
+```tsx
+import { SupportConfig } from "@cossistant/next";
+
+export default function Page() {
+  return (
+    <>
+      <SupportConfig
+        defaultMessages={[
+          { role: "assistant", content: "How can I help you today?" }
+        ]}
+        quickOptions={["Billing", "Technical Support", "Feedback"]}
+      />
+      <h1>Welcome</h1>
+    </>
+  );
+}
+```
+
+## Hooks
+
+All hooks from `@cossistant/react` are available in `@cossistant/next`:
+
+### useSupport
+
+Access the support context and control the widget programmatically.
+
+```tsx
+"use client";
+
+import { useSupport } from "@cossistant/next";
+
+export function SupportButton() {
+  const { open, unreadCount } = useSupport();
+  
+  return (
+    <button onClick={open}>
+      Support {unreadCount > 0 && `(${unreadCount})`}
+    </button>
+  );
+}
+```
+
+### useSupportHandle
+
+Get a ref to control the support widget imperatively.
+
+```tsx
+"use client";
+
+import { useSupportHandle, Support } from "@cossistant/next";
+
+export function CustomSupport() {
+  const handleRef = useSupportHandle();
+  
+  return (
+    <>
+      <button onClick={() => handleRef.current?.open()}>
+        Open Support
+      </button>
+      <Support ref={handleRef} />
+    </>
+  );
+}
+```
+
+### useWebSocket
+
+Access WebSocket connection state and methods.
+
+```tsx
+"use client";
+
+import { useWebSocket } from "@cossistant/next";
+
+export function ConnectionStatus() {
+  const { isConnected, reconnect } = useWebSocket();
+  
+  return (
+    <div>
+      {isConnected ? "Connected" : "Disconnected"}
+      <button onClick={reconnect}>Reconnect</button>
+    </div>
+  );
+}
+```
+
+## TypeScript support
+
+The Next.js SDK is fully typed with TypeScript. All exports include complete type definitions:
+
+```typescript
+import type {
+  SupportProviderProps,
+  SupportHandle,
+  UseSupportValue,
+  DefaultMessage,
+  VisitorMetadata,
+} from "@cossistant/next";
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Server Components" icon="server" href="/sdk/nextjs/server-components">
+    Learn how to use Cossistant with Next.js Server Components
+  </Card>
+  <Card title="API Routes" icon="route" href="/sdk/nextjs/api-routes">
+    Handle webhooks and Server Actions
+  </Card>
+  <Card title="Hooks Reference" icon="hook" href="/sdk/hooks/use-conversation">
+    Explore all available hooks
+  </Card>
+  <Card title="Primitives" icon="cube" href="/sdk/primitives/overview">
+    Build custom UIs with primitives
+  </Card>
+</CardGroup>

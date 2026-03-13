@@ -1,0 +1,562 @@
+---
+title: Authentication & Visitor Identification
+description: Identify users, manage sessions, and sync visitor data with your authentication system
+---
+
+Cossistant provides flexible visitor identification to connect support conversations with your users. This guide covers visitor identification, metadata management, and authentication patterns.
+
+## Overview
+
+Visitor identification allows you to:
+- Associate support conversations with specific users
+- Display user information to support agents
+- Track conversation history across sessions
+- Attach custom metadata (subscription tier, account status, etc.)
+- Personalize the support experience
+
+## Basic Identification
+
+### Using IdentifySupportVisitor Component
+
+The simplest way to identify users is with the `IdentifySupportVisitor` component:
+
+<Tabs>
+  <Tab title="React">
+    ```tsx
+    import { IdentifySupportVisitor } from '@cossistant/react';
+
+    function App() {
+      const user = useAuth(); // Your auth hook
+
+      return (
+        <>
+          {user && (
+            <IdentifySupportVisitor
+              externalId={user.id}
+              email={user.email}
+              name={user.name}
+              image={user.avatar}
+              metadata={{
+                plan: user.subscription.plan,
+                signupDate: user.createdAt,
+                totalSpent: user.lifetimeValue
+              }}
+            />
+          )}
+          {/* Your app */}
+        </>
+      );
+    }
+    ```
+  </Tab>
+
+  <Tab title="Next.js (App Router)">
+    ```tsx app/dashboard/layout.tsx
+    import { IdentifySupportVisitor } from '@cossistant/next';
+    import { auth } from '@/lib/auth';
+
+    export default async function DashboardLayout({
+      children,
+    }: {
+      children: React.ReactNode;
+    }) {
+      const session = await auth();
+
+      return (
+        <div>
+          {session?.user && (
+            <IdentifySupportVisitor
+              externalId={session.user.id}
+              email={session.user.email}
+              name={session.user.name}
+              image={session.user.image}
+              metadata={{
+                plan: session.user.plan,
+                signupDate: session.user.createdAt,
+              }}
+            />
+          )}
+          {children}
+        </div>
+      );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Using the useVisitor Hook
+
+For programmatic identification, use the `useVisitor` hook:
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function UserIdentifier() {
+  const { identify, visitor } = useVisitor();
+  const user = useAuth();
+
+  useEffect(() => {
+    if (user && !visitor?.contact) {
+      identify({
+        externalId: user.id,
+        email: user.email,
+        name: user.name,
+        image: user.avatar,
+      });
+    }
+  }, [user, visitor, identify]);
+
+  return null;
+}
+```
+
+## Identification Props
+
+<ParamField path="externalId" type="string">
+  Your internal user ID. Used to link the visitor to your user records.
+</ParamField>
+
+<ParamField path="email" type="string">
+  User's email address. Required if `externalId` is not provided.
+</ParamField>
+
+<ParamField path="name" type="string | null">
+  User's display name shown to support agents.
+</ParamField>
+
+<ParamField path="image" type="string | null">
+  URL to user's avatar image.
+</ParamField>
+
+<ParamField path="metadata" type="Record<string, unknown> | null">
+  Custom metadata object with any additional user information.
+</ParamField>
+
+<Note>
+  You must provide either `externalId` or `email` to identify a visitor.
+</Note>
+
+## Metadata Management
+
+### Setting Metadata
+
+Metadata is stored on the contact record and persists across sessions:
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+
+function SubscriptionUpgrade() {
+  const { setVisitorMetadata } = useVisitor();
+
+  const handleUpgrade = async (newPlan: string) => {
+    // Update subscription in your system
+    await upgradeUserPlan(newPlan);
+
+    // Sync with Cossistant
+    await setVisitorMetadata({
+      plan: newPlan,
+      upgradedAt: new Date().toISOString(),
+      features: getPlanFeatures(newPlan),
+    });
+  };
+
+  return (
+    <button onClick={() => handleUpgrade('pro')}>
+      Upgrade to Pro
+    </button>
+  );
+}
+```
+
+### Metadata Best Practices
+
+<AccordionGroup>
+  <Accordion title="What to include in metadata">
+    **Recommended metadata:**
+    - Subscription tier/plan
+    - Account status (trial, active, churned)
+    - Signup date
+    - Last login date
+    - Feature flags
+    - Lifetime value or total spent
+    - Company/organization name
+    - User role or permissions
+
+    **Example:**
+    ```typescript
+    {
+      plan: 'pro',
+      status: 'active',
+      signupDate: '2024-01-15',
+      lastLogin: '2024-03-13',
+      lifetimeValue: 2400,
+      company: 'Acme Corp',
+      role: 'admin',
+      features: ['api-access', 'priority-support']
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="What NOT to include">
+    **Avoid storing:**
+    - Passwords or authentication tokens
+    - Credit card numbers or payment details
+    - Social security numbers
+    - Highly sensitive personal information
+    - Large binary data
+
+    <Warning>
+      Metadata is visible to support agents. Only include information relevant to providing support.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Metadata size limits">
+    - Maximum metadata object size: **50 KB**
+    - Maximum key length: **100 characters**
+    - Maximum string value length: **1000 characters**
+    - Maximum nesting depth: **5 levels**
+  </Accordion>
+</AccordionGroup>
+
+## Authentication Patterns
+
+### Pattern 1: Automatic Identification on Login
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useAuth } from '@/lib/auth';
+import { useEffect } from 'react';
+
+function AuthSync() {
+  const { user, isAuthenticated } = useAuth();
+  const { identify, visitor } = useVisitor();
+
+  useEffect(() => {
+    if (isAuthenticated && user && !visitor?.contact) {
+      identify({
+        externalId: user.id,
+        email: user.email,
+        name: user.displayName,
+        image: user.photoURL,
+        metadata: {
+          signupDate: user.metadata.creationTime,
+          lastSignIn: user.metadata.lastSignInTime,
+        },
+      });
+    }
+  }, [isAuthenticated, user, visitor, identify]);
+
+  return null;
+}
+```
+
+### Pattern 2: Layout-Based Identification (Next.js)
+
+```tsx app/(authenticated)/layout.tsx
+import { IdentifySupportVisitor } from '@cossistant/next';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+
+export default async function AuthenticatedLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getServerSession(authOptions);
+
+  return (
+    <>
+      {session?.user && (
+        <IdentifySupportVisitor
+          externalId={session.user.id}
+          email={session.user.email!}
+          name={session.user.name}
+          image={session.user.image}
+          metadata={{
+            provider: session.user.provider,
+            accountType: session.user.accountType,
+          }}
+        />
+      )}
+      {children}
+    </>
+  );
+}
+```
+
+### Pattern 3: Deferred Identification
+
+Identify only when user opens support widget:
+
+```tsx
+import { Support } from '@cossistant/react';
+import { useVisitor } from '@cossistant/react';
+import { useAuth } from '@/lib/auth';
+
+function App() {
+  const { identify } = useVisitor();
+  const { user } = useAuth();
+
+  const handleOpen = async () => {
+    if (user) {
+      await identify({
+        externalId: user.id,
+        email: user.email,
+        name: user.name,
+      });
+    }
+  };
+
+  return (
+    <Support
+      onOpenChange={(isOpen) => {
+        if (isOpen) handleOpen();
+      }}
+    />
+  );
+}
+```
+
+## Session Management
+
+### Clearing Identity on Logout
+
+```tsx
+import { useEffect } from 'react';
+import { useAuth } from '@/lib/auth';
+
+function LogoutHandler() {
+  const { isAuthenticated, logout } = useAuth();
+
+  const handleLogout = async () => {
+    // Clear your auth state
+    await logout();
+
+    // Clear Cossistant visitor cookie
+    document.cookie = 'cossistant_visitor_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+
+    // Reload to reset widget state
+    window.location.reload();
+  };
+
+  return <button onClick={handleLogout}>Sign Out</button>;
+}
+```
+
+### Multi-Account Switching
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function AccountSwitcher() {
+  const { identify } = useVisitor();
+  const { currentAccount } = useAccountSwitcher();
+
+  useEffect(() => {
+    if (currentAccount) {
+      // Re-identify with new account
+      identify({
+        externalId: currentAccount.id,
+        email: currentAccount.email,
+        name: currentAccount.name,
+        metadata: {
+          accountId: currentAccount.id,
+          organizationId: currentAccount.organizationId,
+          role: currentAccount.role,
+        },
+      });
+    }
+  }, [currentAccount, identify]);
+
+  return null;
+}
+```
+
+## JWT-Based Authentication
+
+For server-side verification, use JWT tokens:
+
+### Backend: Generate JWT
+
+```typescript api/support/token.ts
+import jwt from 'jsonwebtoken';
+
+export async function generateSupportToken(userId: string) {
+  const user = await getUserById(userId);
+
+  const token = jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+      metadata: {
+        plan: user.subscription.plan,
+        status: user.status,
+      },
+    },
+    process.env.COSSISTANT_JWT_SECRET!,
+    {
+      expiresIn: '1h',
+      issuer: 'your-app',
+      audience: 'cossistant',
+    }
+  );
+
+  return token;
+}
+```
+
+### Frontend: Use JWT Token
+
+```tsx
+import { useEffect } from 'react';
+import { useVisitor } from '@cossistant/react';
+
+function JWTIdentifier() {
+  const { visitor, identify } = useVisitor();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    const identifyWithJWT = async () => {
+      if (!user || visitor?.contact) return;
+
+      // Fetch JWT from your backend
+      const response = await fetch('/api/support/token');
+      const { token } = await response.json();
+
+      // Identify using JWT
+      await identify({
+        externalId: user.id,
+        email: user.email,
+        name: user.name,
+        metadata: { authToken: token },
+      });
+    };
+
+    identifyWithJWT();
+  }, [user, visitor, identify]);
+
+  return null;
+}
+```
+
+## Real-Time Metadata Updates
+
+Sync metadata changes in real-time:
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function MetadataSync() {
+  const { setVisitorMetadata } = useVisitor();
+  const subscription = useSubscription();
+
+  // Update metadata when subscription changes
+  useEffect(() => {
+    if (subscription) {
+      setVisitorMetadata({
+        plan: subscription.plan,
+        status: subscription.status,
+        renewalDate: subscription.currentPeriodEnd,
+        features: subscription.features,
+      });
+    }
+  }, [subscription, setVisitorMetadata]);
+
+  return null;
+}
+```
+
+## Visitor Object
+
+Access visitor information from the `useVisitor` hook:
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+
+function VisitorInfo() {
+  const { visitor } = useVisitor();
+
+  if (!visitor) return <div>Loading...</div>;
+
+  return (
+    <div>
+      <p>Visitor ID: {visitor.id}</p>
+      {visitor.contact && (
+        <>
+          <p>Name: {visitor.contact.name}</p>
+          <p>Email: {visitor.contact.email}</p>
+          <p>External ID: {visitor.contact.externalId}</p>
+          {visitor.contact.image && (
+            <img src={visitor.contact.image} alt="Avatar" />
+          )}
+          <pre>{JSON.stringify(visitor.contact.metadata, null, 2)}</pre>
+        </>
+      )}
+    </div>
+  );
+}
+```
+
+## Troubleshooting
+
+### Identification Not Working
+
+1. **Check that you're providing either `externalId` or `email`:**
+   ```tsx
+   // ❌ Neither provided
+   <IdentifySupportVisitor name="John" />
+
+   // ✅ At least one provided
+   <IdentifySupportVisitor email="john@example.com" name="John" />
+   ```
+
+2. **Verify SupportProvider is mounted:**
+   ```tsx
+   // useVisitor must be inside SupportProvider
+   <SupportProvider>
+     <MyComponent /> {/* Can use useVisitor here */}
+   </SupportProvider>
+   ```
+
+3. **Check console for errors**
+
+### Metadata Not Updating
+
+- Metadata only updates when the hash changes
+- Ensure you're awaiting the `setVisitorMetadata` call
+- Check that visitor has been identified (has a contact)
+
+### Multiple Identifications
+
+If you see multiple identification calls:
+
+```tsx
+const [hasIdentified, setHasIdentified] = useState(false);
+
+useEffect(() => {
+  if (!hasIdentified && user) {
+    identify(user).then(() => setHasIdentified(true));
+  }
+}, [user, hasIdentified]);
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="WebSocket & Real-time" icon="bolt" href="/guides/websocket-realtime">
+    Real-time event handling
+  </Card>
+  <Card title="Styling" icon="palette" href="/guides/styling-customization">
+    Customize widget appearance
+  </Card>
+  <Card title="Hooks Reference" icon="code" href="/sdk/hooks/use-conversation">
+    Full hooks API documentation
+  </Card>
+  <Card title="Next.js Integration" icon="react" href="/guides/nextjs-integration">
+    Next.js patterns and Server Components
+  </Card>
+</CardGroup>

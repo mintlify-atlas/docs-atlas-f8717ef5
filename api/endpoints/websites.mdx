@@ -1,0 +1,373 @@
+---
+title: 'Website'
+description: 'Get website configuration and available agents'
+icon: 'globe'
+---
+
+## Overview
+
+The Website API returns configuration, available agents (human and AI), and visitor information for your website. This is typically the first API call made by the Cossistant widget.
+
+## Get Website Information
+
+<ParamField path="GET /website" type="endpoint">
+  Retrieve website configuration, available agents, and visitor data. This endpoint supports both public and private API keys.
+</ParamField>
+
+### Headers
+
+<ParamField header="Authorization" type="string" optional>
+  Private API key in Bearer token format for server-to-server authentication.
+
+  Format: `Bearer sk_[live|test]_...`
+
+  Example: `Bearer sk_test_xxx`
+</ParamField>
+
+<ParamField header="X-Public-Key" type="string" optional>
+  Public API key for browser-based authentication. Can only be used from whitelisted domains.
+
+  Format: `pk_[live|test]_...`
+
+  Example: `pk_test_xxx`
+</ParamField>
+
+<ParamField header="X-Visitor-Id" type="string" optional>
+  Visitor ID from localStorage. If provided, returns existing visitor data. If not provided, creates a new visitor.
+
+  Format: 26-character ULID
+
+  Example: `01JG000000000000000000000`
+</ParamField>
+
+<ParamField header="Origin" type="string" optional>
+  Required when using public API keys. Must match one of the whitelisted domains. Automatically set by browsers.
+
+  Example: `https://example.com`
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  Website ID
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Website name
+</ResponseField>
+
+<ResponseField name="domain" type="string">
+  Website domain
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Website description
+</ResponseField>
+
+<ResponseField name="logoUrl" type="string">
+  Website logo URL
+</ResponseField>
+
+<ResponseField name="organizationId" type="string">
+  Organization ID
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Website status: "active", "inactive"
+</ResponseField>
+
+<ResponseField name="lastOnlineAt" type="string">
+  ISO 8601 timestamp of when a human agent was last online (null if no agents available)
+</ResponseField>
+
+<ResponseField name="availableHumanAgents" type="array">
+  Array of available human agents (up to 3)
+
+  <ResponseField name="id" type="string">
+    User ID
+  </ResponseField>
+
+  <ResponseField name="name" type="string">
+    Agent name
+  </ResponseField>
+
+  <ResponseField name="image" type="string">
+    Agent avatar URL
+  </ResponseField>
+
+  <ResponseField name="lastSeenAt" type="string">
+    ISO 8601 timestamp of last activity
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="availableAIAgents" type="array">
+  Array of active AI agents
+
+  <ResponseField name="id" type="string">
+    AI agent ID
+  </ResponseField>
+
+  <ResponseField name="name" type="string">
+    AI agent name
+  </ResponseField>
+
+  <ResponseField name="image" type="string">
+    AI agent avatar URL (currently always null)
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="visitor" type="object">
+  Visitor information
+
+  <ResponseField name="id" type="string">
+    Visitor ID (new or existing)
+  </ResponseField>
+
+  <ResponseField name="isBlocked" type="boolean">
+    Whether the visitor is blocked
+  </ResponseField>
+
+  <ResponseField name="language" type="string">
+    Visitor's preferred language
+  </ResponseField>
+
+  <ResponseField name="contact" type="object" optional>
+    Contact information (if visitor is identified)
+
+    <ResponseField name="id" type="string">
+      Contact ID
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      Contact name
+    </ResponseField>
+
+    <ResponseField name="email" type="string">
+      Contact email
+    </ResponseField>
+
+    <ResponseField name="image" type="string">
+      Contact avatar URL
+    </ResponseField>
+
+    <ResponseField name="metadataHash" type="string">
+      Hash of contact metadata for change detection
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+### Example Request (New Visitor)
+
+```bash
+curl -X GET https://api.cossistant.com/v1/website \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "Origin: https://example.com"
+```
+
+### Example Request (Existing Visitor)
+
+```bash
+curl -X GET https://api.cossistant.com/v1/website \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Origin: https://example.com"
+```
+
+### Example Response
+
+```json
+{
+  "id": "01JG222222222222222222222",
+  "name": "Example Company",
+  "domain": "example.com",
+  "description": "We help businesses grow",
+  "logoUrl": "https://example.com/logo.png",
+  "organizationId": "01JG777777777777777777777",
+  "status": "active",
+  "lastOnlineAt": "2024-03-13T10:25:00.000Z",
+  "availableHumanAgents": [
+    {
+      "id": "01JG444444444444444444444",
+      "name": "Sarah Johnson",
+      "image": "https://example.com/avatars/sarah.jpg",
+      "lastSeenAt": "2024-03-13T10:25:00.000Z"
+    },
+    {
+      "id": "01JG555555555555555555555",
+      "name": "Mike Chen",
+      "image": "https://example.com/avatars/mike.jpg",
+      "lastSeenAt": "2024-03-13T10:20:00.000Z"
+    }
+  ],
+  "availableAIAgents": [
+    {
+      "id": "01JG666666666666666666666",
+      "name": "Support Assistant",
+      "image": null
+    }
+  ],
+  "visitor": {
+    "id": "01JG000000000000000000000",
+    "isBlocked": false,
+    "language": "en-US",
+    "contact": {
+      "id": "01JG999999999999999999999",
+      "name": "John Doe",
+      "email": "john@example.com",
+      "image": "https://gravatar.com/avatar/...",
+      "metadataHash": "a1b2c3d4e5f6"
+    }
+  }
+}
+```
+
+## Use Cases
+
+### Initialize Widget
+
+The widget calls this endpoint on load to:
+
+1. **Validate API key** and domain whitelist
+2. **Create or fetch visitor** record
+3. **Get website configuration** (name, logo, description)
+4. **Show available agents** to visitors
+5. **Display online status** based on `lastOnlineAt`
+
+### Check Online Status
+
+Use `lastOnlineAt` to show "Our team is online" or "We're currently away" messages:
+
+```javascript
+const response = await fetch('https://api.cossistant.com/v1/website', {
+  headers: {
+    'X-Public-Key': 'pk_test_xxx'
+  }
+});
+
+const data = await response.json();
+
+// Check if anyone is online (within last 5 minutes)
+const isOnline = data.lastOnlineAt && 
+  (Date.now() - new Date(data.lastOnlineAt).getTime()) < 5 * 60 * 1000;
+
+if (isOnline) {
+  console.log('Team is online');
+} else {
+  console.log('Team is away');
+}
+```
+
+### Visitor Identity
+
+Store the visitor ID for subsequent requests:
+
+```javascript
+// First visit
+const response = await fetch('https://api.cossistant.com/v1/website', {
+  headers: {
+    'X-Public-Key': 'pk_test_xxx'
+  }
+});
+
+const data = await response.json();
+
+// Store visitor ID
+localStorage.setItem('cossistant_visitor_id', data.visitor.id);
+
+// Subsequent requests
+const visitorId = localStorage.getItem('cossistant_visitor_id');
+fetch('https://api.cossistant.com/v1/website', {
+  headers: {
+    'X-Public-Key': 'pk_test_xxx',
+    'X-Visitor-Id': visitorId
+  }
+});
+```
+
+### Display Available Agents
+
+Show agent avatars and names in your UI:
+
+```javascript
+const { availableHumanAgents, availableAIAgents } = data;
+
+// Render human agents
+availableHumanAgents.forEach(agent => {
+  console.log(`${agent.name} - Last seen: ${agent.lastSeenAt}`);
+});
+
+// Render AI agents
+availableAIAgents.forEach(agent => {
+  console.log(`AI: ${agent.name}`);
+});
+```
+
+## Authentication
+
+### Public API Key (Browser)
+
+Used by the widget and browser-based integrations:
+
+- Must include `Origin` header
+- Origin must be whitelisted in website settings
+- Creates/fetches visitor automatically
+- Safe to expose in client-side code
+
+### Private API Key (Server)
+
+Used for server-to-server integrations:
+
+- No origin validation required
+- More permissive access
+- Should never be exposed in client-side code
+
+## Domain Whitelisting
+
+For security, public API keys only work from whitelisted domains. Add domains in your website settings:
+
+- `https://example.com`
+- `https://www.example.com`
+- `https://app.example.com`
+- `http://localhost:3000` (for development)
+
+Origin validation ensures your public API key can't be used from unauthorized domains.
+
+## Agent Availability
+
+### Human Agents
+
+Up to 3 human agents are returned, sorted by most recent activity:
+
+- Agents must have access to the website's team
+- Shows real-time presence (last seen timestamp)
+- Use `lastOnlineAt` for overall team status
+
+### AI Agents
+
+All active AI agents for the website are returned:
+
+- Filtered to only active agents
+- No presence tracking (always available)
+- Useful for showing "Ask AI" options
+
+## Visitor Blocking
+
+If `visitor.isBlocked` is `true`:
+
+- Visitor has been blocked by your team
+- Widget should be disabled
+- Cannot create conversations or send messages
+
+## Best Practices
+
+1. **Cache visitor ID**: Store in localStorage to maintain visitor identity across sessions
+
+2. **Check online status**: Use `lastOnlineAt` to show real-time team availability
+
+3. **Handle blocking**: Respect `isBlocked` status and disable widget functionality
+
+4. **Show agents**: Display available agents to humanize the support experience
+
+5. **Validate origin**: Ensure your domain is whitelisted before deploying to production
+
+6. **Metadata hash**: Use `contact.metadataHash` to detect when contact metadata has changed

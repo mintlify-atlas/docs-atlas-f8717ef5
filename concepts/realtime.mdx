@@ -1,0 +1,427 @@
+---
+title: Realtime
+description: Understanding WebSocket connections, events, and real-time synchronization in Cossistant
+---
+
+# Realtime
+
+Cossistant uses WebSocket connections to provide real-time synchronization between visitors, team members, and AI agents. All state changes are broadcast instantly via a centralized event system.
+
+## What is Realtime?
+
+The realtime system enables:
+
+- **Live conversations** - Messages appear instantly for all participants
+- **Presence tracking** - See who's online and typing
+- **AI processing updates** - Progressive UI for AI agent responses
+- **Event synchronization** - Status changes, assignments, escalations broadcast in real-time
+
+<Info>
+All realtime events are defined in the unified schema at TypeScript types.
+</Info>
+
+## WebSocket Connection
+
+Clients connect to the WebSocket server:
+
+```typescript
+// Widget (visitor)
+const ws = new WebSocket('wss://api.cossistant.com/v1/realtime');
+
+// Dashboard (team member)
+const ws = new WebSocket('wss://api.cossistant.com/v1/realtime', {
+  headers: {
+    'Authorization': 'Bearer your-api-key',
+  }
+});
+```
+
+### Connection Events
+
+```typescript packages/types/src/realtime-events.ts
+// Visitor connected
+visitorConnected: baseRealtimeEvent.extend({
+  visitorId: z.string(),
+  connectionId: z.string(),
+}),
+
+// User (team member) connected
+userConnected: baseRealtimeEvent.extend({
+  connectionId: z.string(),
+}),
+
+// Disconnection events
+visitorDisconnected: baseRealtimeEvent.extend({ ... }),
+userDisconnected: baseRealtimeEvent.extend({ ... }),
+```
+
+<Note>
+Each connection gets a unique `connectionId` for tracking and multiplexing.
+</Note>
+
+## Event Schema
+
+All realtime events share a base structure:
+
+```typescript packages/types/src/realtime-events.ts
+const baseRealtimeEvent = z.object({
+  websiteId: z.string(),
+  organizationId: z.string(),
+  visitorId: z.string().nullable(),
+  userId: z.string().nullable(),
+});
+```
+
+Events are strongly typed:
+
+```typescript
+type RealtimeEvent<T extends RealtimeEventType> = {
+  type: T;
+  payload: RealtimeEventPayload<T>;
+};
+```
+
+## Core Events
+
+### Timeline Item Events
+
+```typescript packages/types/src/realtime-events.ts
+// New message created
+timelineItemCreated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  item: z.object({
+    id: z.string(),
+    type: z.enum(["message", "event", "identification", "tool"]),
+    visibility: z.enum(["public", "private"]),
+    text: z.string().nullable(),
+    parts: z.array(z.unknown()),
+    userId: z.string().nullable(),
+    visitorId: z.string().nullable(),
+    aiAgentId: z.string().nullable(),
+    createdAt: z.string(),
+  }),
+}),
+
+// Timeline item updated (e.g., parts added)
+timelineItemUpdated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  item: /* same schema as above */,
+}),
+
+// Granular part update
+timelineItemPartUpdated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  timelineItemId: z.string(),
+  partIndex: z.number(),
+  part: z.unknown(),
+}),
+```
+
+<Tip>
+`timelineItemPartUpdated` allows updating individual parts (e.g., tool state changes) without retransmitting the entire item.
+</Tip>
+
+### Conversation Events
+
+```typescript packages/types/src/realtime-events.ts
+// Conversation created
+conversationCreated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  conversation: conversationSchema,
+  header: conversationHeaderSchema,
+}),
+
+// Conversation updated
+conversationUpdated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  updates: z.object({
+    title: z.string().nullable().optional(),
+    status: z.enum(["open", "resolved", "spam"]).optional(),
+    priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
+    sentiment: z.enum(["positive", "negative", "neutral"]).nullable().optional(),
+    escalatedAt: z.string().nullable().optional(),
+    resolvedAt: z.string().nullable().optional(),
+    aiPausedUntil: z.string().nullable().optional(),
+    viewIds: z.array(z.string()).optional(),
+  }),
+}),
+
+// Conversation event (assignment, status change, etc.)
+conversationEventCreated: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  event: z.object({
+    type: z.enum(["assigned", "resolved", "escalated", ...]),
+    actorUserId: z.string().nullable(),
+    actorAiAgentId: z.string().nullable(),
+    message: z.string().nullable(),
+    metadata: z.record(z.unknown()).nullable(),
+  }),
+}),
+```
+
+### Typing Indicators
+
+```typescript packages/types/src/realtime-events.ts
+conversationTyping: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  visitorId: z.string().nullable(),
+  userId: z.string().nullable(),
+  aiAgentId: z.string().nullable(),
+  isTyping: z.boolean(),
+  visitorPreview: z.string().max(2000).nullable().optional(),
+}),
+```
+
+<Info>
+The `visitorPreview` field allows the AI to see what the visitor is typing before they send, enabling smarter responses.
+</Info>
+
+### Read Receipts
+
+```typescript packages/types/src/realtime-events.ts
+conversationSeen: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  actorType: z.enum(["visitor", "user", "ai_agent"]),
+  actorId: z.string(),
+  lastSeenAt: z.string(),
+}),
+```
+
+### Visitor Events
+
+```typescript packages/types/src/realtime-events.ts
+visitorIdentified: baseRealtimeEvent.extend({
+  visitorId: z.string(),
+  visitor: visitorResponseSchema,
+}),
+```
+
+## AI Agent Processing Events
+
+Real-time updates for AI agent workflow:
+
+```typescript packages/types/src/realtime-events.ts
+// AI started processing
+aiAgentProcessingStarted: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  aiAgentId: z.string(),
+  workflowRunId: z.string(),
+  triggerMessageId: z.string(),
+  phase: z.string().optional(),
+  audience: z.enum(["all", "dashboard"]).default("dashboard"),
+}),
+
+// AI made a decision
+aiAgentDecisionMade: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  aiAgentId: z.string(),
+  workflowRunId: z.string(),
+  shouldAct: z.boolean(),
+  reason: z.string(),
+  mode: z.enum(["respond_to_visitor", "respond_to_command", "background_only"]),
+  audience: z.enum(["all", "dashboard"]),
+}),
+
+// AI processing progress
+aiAgentProcessingProgress: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  aiAgentId: z.string(),
+  workflowRunId: z.string(),
+  phase: z.string(), // "thinking", "searching", "tool-executing", "generating"
+  message: z.string().nullable(),
+  tool: z.object({
+    toolCallId: z.string(),
+    toolName: z.string(),
+    state: z.enum(["partial", "result", "error"]),
+  }).optional(),
+  audience: z.enum(["all", "dashboard"]).default("all"),
+}),
+
+// AI finished processing
+aiAgentProcessingCompleted: baseRealtimeEvent.extend({
+  conversationId: z.string(),
+  aiAgentId: z.string(),
+  workflowRunId: z.string(),
+  status: z.enum(["success", "skipped", "cancelled", "error"]),
+  action: z.string().nullable().optional(),
+  reason: z.string().nullable().optional(),
+  audience: z.enum(["all", "dashboard"]).default("all"),
+}),
+```
+
+### Audience Field
+
+Events have an **audience** field to control visibility:
+
+- **`all`** - Broadcast to both dashboard and widget
+- **`dashboard`** - Only broadcast to team members (not visitors)
+
+<Note>
+Widget connections automatically filter out `dashboard`-only events for privacy.
+</Note>
+
+## Knowledge Base Events
+
+Real-time updates during web crawling and training:
+
+```typescript packages/types/src/realtime-events.ts
+// Crawl started
+crawlStarted: baseRealtimeEvent.extend({
+  linkSourceId: z.string(),
+  url: z.string(),
+  discoveredPages: z.array(...),
+  totalPagesCount: z.number(),
+}),
+
+// Crawl progress
+crawlProgress: baseRealtimeEvent.extend({
+  linkSourceId: z.string(),
+  page: z.object({
+    url: z.string(),
+    status: z.enum(["pending", "crawling", "completed", "failed"]),
+    sizeBytes: z.number().optional(),
+  }),
+  completedCount: z.number(),
+  totalCount: z.number(),
+}),
+
+// Crawl completed
+crawlCompleted: baseRealtimeEvent.extend({
+  linkSourceId: z.string(),
+  crawledPagesCount: z.number(),
+  totalSizeBytes: z.number(),
+}),
+
+// Training events
+trainingStarted: baseRealtimeEvent.extend({ ... }),
+trainingProgress: baseRealtimeEvent.extend({ ... }),
+trainingCompleted: baseRealtimeEvent.extend({ ... }),
+```
+
+<Info>
+These events power progress bars and live updates in the dashboard during knowledge base operations.
+</Info>
+
+## Event Validation
+
+All events are validated using Zod schemas:
+
+```typescript packages/types/src/realtime-events.ts
+export function validateRealtimeEvent<T extends RealtimeEventType>(
+  type: T,
+  data: unknown
+): RealtimeEventPayload<T> {
+  const schema = realtimeSchema[type];
+  return schema.parse(data);
+}
+
+export function isValidEventType(type: unknown): type is RealtimeEventType {
+  return typeof type === "string" && type in realtimeSchema;
+}
+```
+
+## Subscribing to Events
+
+Clients subscribe to specific event types:
+
+```typescript
+// Widget example
+ws.onmessage = (event) => {
+  const { type, payload } = JSON.parse(event.data);
+  
+  switch (type) {
+    case 'timelineItemCreated':
+      handleNewMessage(payload.item);
+      break;
+    case 'conversationTyping':
+      showTypingIndicator(payload);
+      break;
+    case 'aiAgentProcessingProgress':
+      updateAIStatus(payload.phase, payload.message);
+      break;
+  }
+};
+```
+
+## Publishing Events
+
+Server-side events are published to Redis Pub/Sub:
+
+```typescript
+import { publishRealtimeEvent } from './realtime';
+
+// Publish a new message event
+await publishRealtimeEvent('timelineItemCreated', {
+  websiteId,
+  organizationId,
+  visitorId,
+  userId: null,
+  conversationId,
+  item: timelineItem,
+});
+```
+
+<Tip>
+Redis Pub/Sub enables horizontal scaling - any API server can publish events that reach all connected clients.
+</Tip>
+
+## Event Filtering
+
+Clients receive only relevant events based on:
+
+- **Organization** - Users only see events from their organization
+- **Website** - Visitors only see events from their website
+- **Conversation** - Participants only see events from their conversations
+- **Audience** - Widgets don't receive `dashboard`-only events
+
+## Presence Tracking
+
+Presence is tracked via connection events:
+
+```typescript packages/types/src/realtime-events.ts
+userPresenceUpdate: baseRealtimeEvent.extend({
+  userId: z.string(),
+  status: z.enum(["online", "away", "offline"]),
+  lastSeen: z.string(),
+}),
+```
+
+Presence is used for:
+- **Team availability** - Show online team members
+- **Typing indicators** - Real-time typing status
+- **Connection status** - Detect disconnections
+
+## Connection Recovery
+
+WebSocket connections handle reconnection:
+
+```typescript
+ws.onclose = () => {
+  setTimeout(() => {
+    reconnect();
+  }, 1000);
+};
+```
+
+On reconnect, clients can:
+1. Fetch missed events via REST API
+2. Re-subscribe to active conversations
+3. Sync local state with server
+
+<Note>
+The realtime system is designed to be resilient - short disconnections don't cause data loss.
+</Note>
+
+## Performance Considerations
+
+- **Event batching** - Multiple rapid events can be batched
+- **Filtering** - Server-side filtering reduces bandwidth
+- **Compression** - WebSocket messages can be compressed
+- **Heartbeats** - Keep-alive pings maintain connections
+
+## Related Concepts
+
+- [Conversations](/concepts/conversations) - Real-time conversation updates
+- [Visitors](/concepts/visitors) - Real-time visitor connection tracking
+- [AI Agents](/concepts/ai-agents) - Real-time AI processing events
+- [Feedback System](/concepts/feedback-system) - Real-time feedback submission

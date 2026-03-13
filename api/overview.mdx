@@ -1,0 +1,299 @@
+---
+title: "API Overview"
+description: "RESTful API for integrating Cossistant support functionality into your applications"
+icon: "code"
+---
+
+# API Overview
+
+The Cossistant API is a RESTful API that allows you to programmatically manage conversations, messages, visitors, feedback, and knowledge base entries.
+
+## Base URL
+
+All API requests should be made to:
+
+```
+https://api.cossistant.com/v1
+```
+
+For self-hosted installations, replace with your own API URL.
+
+## API Versioning
+
+The API is versioned using URL path versioning. The current version is `v1`:
+
+```
+https://api.cossistant.com/v1/{endpoint}
+```
+
+## Authentication
+
+API requests require authentication using API keys. See the [Authentication guide](/api/authentication) for details on obtaining and using API keys.
+
+```bash
+curl https://api.cossistant.com/v1/conversations \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+## Request Format
+
+### Headers
+
+All requests should include:
+
+```
+Content-Type: application/json
+Authorization: Bearer YOUR_API_KEY
+```
+
+### Request Body
+
+For POST and PUT requests, send data as JSON:
+
+```json
+{
+  "websiteId": "ws_...",
+  "visitorId": "visitor_...",
+  "message": "Hello, I need help"
+}
+```
+
+## Response Format
+
+All API responses use JSON format with a consistent structure.
+
+### Success Response
+
+```json
+{
+  "data": {
+    "id": "conv_...",
+    "status": "open",
+    "createdAt": "2024-03-13T12:00:00Z"
+  }
+}
+```
+
+### List Response
+
+List endpoints return paginated results:
+
+```json
+{
+  "data": [
+    { "id": "conv_1", ... },
+    { "id": "conv_2", ... }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 45,
+    "hasMore": true
+  }
+}
+```
+
+### Error Response
+
+Errors include a descriptive message and error code:
+
+```json
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "Missing required parameter: visitorId",
+    "param": "visitorId"
+  }
+}
+```
+
+## Status Codes
+
+The API uses standard HTTP status codes:
+
+| Status Code | Description |
+|------------|-------------|
+| `200` | Success |
+| `201` | Created |
+| `400` | Bad Request - Invalid parameters |
+| `401` | Unauthorized - Invalid or missing API key |
+| `403` | Forbidden - Insufficient permissions |
+| `404` | Not Found - Resource doesn't exist |
+| `429` | Too Many Requests - Rate limit exceeded |
+| `500` | Internal Server Error |
+| `503` | Service Unavailable |
+
+## Error Codes
+
+Common error codes returned by the API:
+
+| Error Code | Description |
+|-----------|-------------|
+| `invalid_request` | Request validation failed |
+| `authentication_failed` | Invalid or expired API key |
+| `rate_limit_exceeded` | Too many requests |
+| `resource_not_found` | Requested resource doesn't exist |
+| `internal_error` | Server error occurred |
+
+## Rate Limits
+
+API requests are rate-limited to ensure fair usage. See the [Rate Limits guide](/api/rate-limits) for details.
+
+Rate limit information is included in response headers:
+
+```
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 95
+X-RateLimit-Reset: 1678723200
+```
+
+## Pagination
+
+List endpoints support pagination using `page` and `limit` parameters:
+
+```bash
+GET /v1/conversations?page=1&limit=20
+```
+
+<ParamField query="page" type="number" default={1}>
+  Page number (1-indexed)
+</ParamField>
+
+<ParamField query="limit" type="number" default={20}>
+  Number of items per page (max 100)
+</ParamField>
+
+Response includes pagination metadata:
+
+```json
+{
+  "data": [...],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 45,
+    "hasMore": true
+  }
+}
+```
+
+## Filtering
+
+Many list endpoints support filtering via query parameters:
+
+```bash
+GET /v1/conversations?status=open&orderBy=createdAt&order=desc
+```
+
+Common filter parameters:
+
+- `status` - Filter by status (open, resolved, etc.)
+- `orderBy` - Field to sort by
+- `order` - Sort order (asc, desc)
+
+## Idempotency
+
+POST requests support idempotency using the `Idempotency-Key` header:
+
+```bash
+curl -X POST https://api.cossistant.com/v1/conversations \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Idempotency-Key: unique-key-123" \
+  -d '{"websiteId": "ws_...", "visitorId": "visitor_..."}'
+```
+
+Requests with the same idempotency key will return the same response without creating duplicate resources.
+
+## OpenAPI Specification
+
+Interactive API documentation is available at:
+
+```
+https://api.cossistant.com/docs
+```
+
+You can also download the OpenAPI specification:
+
+```
+https://api.cossistant.com/openapi
+```
+
+## Client Libraries
+
+Official client libraries:
+
+<CardGroup cols={2}>
+  <Card title="JavaScript/TypeScript" icon="js">
+    ```bash
+    npm install @cossistant/core
+    ```
+  </Card>
+  <Card title="React SDK" icon="react">
+    ```bash
+    npm install @cossistant/react
+    ```
+  </Card>
+</CardGroup>
+
+For other languages, you can generate clients from the OpenAPI specification.
+
+## Webhooks
+
+Configure webhooks to receive real-time notifications for events:
+
+- Conversation created
+- Message received
+- Conversation resolved
+- Feedback submitted
+
+See the [Next.js API Routes guide](/sdk/nextjs/api-routes) for webhook implementation examples.
+
+## Testing
+
+Use test mode API keys (prefixed with `pk_test_`) to test integrations without affecting production data:
+
+```
+pk_test_1234567890abcdef
+```
+
+Test mode requests use isolated data and don't send emails or trigger real notifications.
+
+## Best Practices
+
+<Tip>
+Cache API responses where appropriate to reduce request volume and improve performance.
+</Tip>
+
+<Note>
+Always handle errors gracefully. The API may return rate limit errors during high traffic.
+</Note>
+
+<Warning>
+Never expose your private API keys in client-side code. Use public keys for browser requests.
+</Warning>
+
+## Support
+
+If you encounter issues with the API:
+
+- Check the [API status page](https://status.cossistant.com)
+- Review error messages and status codes
+- Consult the endpoint-specific documentation
+- Contact support at [support@cossistant.com](mailto:support@cossistant.com)
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    Learn about API keys and authentication
+  </Card>
+  <Card title="Rate Limits" icon="gauge" href="/api/rate-limits">
+    Understand rate limiting policies
+  </Card>
+  <Card title="Conversations API" icon="messages" href="/api/endpoints/conversations">
+    Manage conversations programmatically
+  </Card>
+  <Card title="WebSocket API" icon="bolt" href="/api/websocket/overview">
+    Real-time updates via WebSocket
+  </Card>
+</CardGroup>

@@ -1,0 +1,514 @@
+---
+title: Styling & Customization
+description: Customize the Cossistant widget appearance with CSS variables, Tailwind, and custom themes
+---
+
+Cossistant provides extensive styling options through CSS variables, Tailwind CSS integration, and component-level customization.
+
+## Quick Start
+
+### Import Default Styles
+
+First, import the base styles in your application:
+
+<Tabs>
+  <Tab title="React">
+    ```tsx App.tsx
+    import '@cossistant/react/support.css';
+    ```
+  </Tab>
+  <Tab title="Next.js">
+    ```css app/globals.css
+    @import '@cossistant/next/support.css';
+    ```
+  </Tab>
+</Tabs>
+
+### Theme Selection
+
+Cossistant automatically detects and matches your site's theme:
+
+```tsx
+import { Support } from '@cossistant/react';
+
+// Auto-detect theme (default)
+<Support />
+
+// Force light theme
+<Support theme="light" />
+
+// Force dark theme
+<Support theme="dark" />
+```
+
+## CSS Variables
+
+Cossistant uses CSS custom properties for comprehensive theming. All variables are scoped to `.cossistant` to prevent conflicts.
+
+### Core Color Variables
+
+```css
+.cossistant {
+  /* Background & Foreground */
+  --co-background: oklch(99% 0 0);           /* Main background */
+  --co-foreground: oklch(20.5% 0 0);         /* Text color */
+  
+  /* Primary Colors */
+  --co-primary: oklch(14.5% 0 0);            /* Primary buttons, accents */
+  --co-primary-foreground: oklch(98.5% 0 0); /* Text on primary */
+  
+  /* Secondary Colors */
+  --co-secondary: oklch(97% 0 0);            /* Secondary surfaces */
+  --co-secondary-foreground: oklch(14.5% 0 0); /* Text on secondary */
+  
+  /* Borders & Inputs */
+  --co-border: oklch(92.2% 0 0);             /* Border color */
+  --co-input: oklch(92.2% 0 0);              /* Input borders */
+  --co-ring: var(--co-primary);              /* Focus rings */
+  
+  /* Muted Colors */
+  --co-muted: oklch(97% 0 0);                /* Subtle backgrounds */
+  --co-muted-foreground: oklch(55.6% 0 0);   /* Muted text */
+  
+  /* Status Colors */
+  --co-success: oklch(71.7% 0.18 142);
+  --co-success-foreground: oklch(26.5% 0.052 142.7);
+  --co-destructive: oklch(57.7% 0.245 27.325);
+  --co-destructive-foreground: oklch(57.7% 0.245 27.325);
+  --co-warning: oklch(86.4% 0.144 99);
+  --co-warning-foreground: oklch(41.4% 0.071 99);
+  
+  /* Accent Palette */
+  --co-pink: oklch(76.3% 0.152 354);
+  --co-yellow: oklch(86.4% 0.144 99);
+  --co-blue: oklch(72.5% 0.132 241);
+  --co-orange: oklch(74.5% 0.166 50);
+  
+  /* Typography */
+  --co-font-sans: 'Geist', 'Inter', sans-serif;
+  --co-font-mono: 'Geist Mono', 'Inter Mono', monospace;
+  
+  /* Border Radius */
+  --co-radius: 0.375rem; /* 6px */
+}
+```
+
+### Background Shades
+
+Cossistant provides 7 background shade levels for subtle variations:
+
+```css
+.cossistant {
+  --co-background-50: oklch(92% 0 0);  /* Lightest shade */
+  --co-background-100: oklch(93% 0 0);
+  --co-background-200: oklch(94% 0 0);
+  --co-background-300: oklch(95% 0 0);
+  --co-background-400: oklch(96% 0 0);
+  --co-background-500: oklch(97% 0 0);
+  --co-background-600: oklch(98% 0 0);  /* Darkest shade */
+}
+```
+
+### Dark Mode Variables
+
+Dark mode is automatically applied when using `.dark` class or `data-color-scheme="dark"`:
+
+```css
+.dark .cossistant,
+.cossistant[data-color-scheme="dark"] {
+  --co-background: oklch(15.5% 0 0);
+  --co-foreground: oklch(95% 0 0);
+  --co-primary: oklch(98.5% 0 0);
+  --co-primary-foreground: oklch(14.5% 0 0);
+  --co-border: oklch(26.9% 0 0);
+  /* ... other dark mode values */
+}
+```
+
+## Custom Color Schemes
+
+### Brand Color Integration
+
+Override variables to match your brand:
+
+```css styles/cossistant-theme.css
+.cossistant {
+  /* Use your brand colors */
+  --co-theme-primary: #6366f1;               /* Indigo-500 */
+  --co-theme-primary-foreground: #ffffff;
+  --co-theme-accent: #8b5cf6;                /* Violet-500 */
+  --co-theme-ring: #6366f1;
+  
+  /* Custom fonts */
+  --co-theme-font-sans: 'Poppins', sans-serif;
+  
+  /* Border radius */
+  --co-theme-radius: 0.75rem; /* More rounded */
+}
+```
+
+### Complete Theme Example
+
+<CodeGroup>
+  ```css Purple Theme
+  .cossistant {
+    /* Purple brand theme */
+    --co-theme-primary: oklch(60% 0.2 300);           /* Purple */
+    --co-theme-primary-foreground: oklch(98% 0 0);    /* White */
+    --co-theme-accent: oklch(65% 0.22 280);           /* Lighter purple */
+    --co-theme-border: oklch(85% 0.05 300);           /* Light purple */
+    --co-theme-background: oklch(98% 0.01 300);       /* Subtle purple tint */
+    --co-theme-radius: 1rem;
+  }
+  
+  .dark .cossistant {
+    --co-theme-primary: oklch(75% 0.18 300);
+    --co-theme-background: oklch(18% 0.02 300);
+    --co-theme-border: oklch(30% 0.05 300);
+  }
+  ```
+
+  ```css Ocean Theme
+  .cossistant {
+    /* Ocean blue theme */
+    --co-theme-primary: oklch(55% 0.15 220);
+    --co-theme-primary-foreground: oklch(98% 0 0);
+    --co-theme-accent: oklch(60% 0.18 200);
+    --co-theme-success: oklch(65% 0.14 180);
+    --co-theme-border: oklch(90% 0.02 220);
+    --co-theme-background: oklch(97% 0.01 220);
+    --co-theme-radius: 0.5rem;
+  }
+  ```
+
+  ```css Warm Theme
+  .cossistant {
+    /* Warm orange theme */
+    --co-theme-primary: oklch(60% 0.18 50);
+    --co-theme-primary-foreground: oklch(20% 0 0);
+    --co-theme-accent: oklch(70% 0.15 40);
+    --co-theme-warning: oklch(75% 0.16 60);
+    --co-theme-border: oklch(88% 0.04 50);
+    --co-theme-background: oklch(98% 0.01 50);
+    --co-theme-font-sans: 'Outfit', sans-serif;
+  }
+  ```
+</CodeGroup>
+
+## Tailwind CSS Integration
+
+Cossistant seamlessly integrates with Tailwind CSS.
+
+### Setup
+
+```tsx tailwind.config.ts
+import type { Config } from 'tailwindcss';
+
+const config: Config = {
+  content: [
+    './src/**/*.{js,ts,jsx,tsx,mdx}',
+    './node_modules/@cossistant/**/*.{js,ts,jsx,tsx}', // Include Cossistant
+  ],
+  theme: {
+    extend: {
+      colors: {
+        // Map Cossistant variables to Tailwind
+        'co-primary': 'var(--co-primary)',
+        'co-secondary': 'var(--co-secondary)',
+        'co-background': 'var(--co-background)',
+        'co-foreground': 'var(--co-foreground)',
+        'co-border': 'var(--co-border)',
+        'co-muted': 'var(--co-muted)',
+      },
+      borderRadius: {
+        'co': 'var(--co-radius)',
+      },
+      fontFamily: {
+        'co-sans': 'var(--co-font-sans)',
+        'co-mono': 'var(--co-font-mono)',
+      },
+    },
+  },
+  plugins: [],
+};
+
+export default config;
+```
+
+### Using Tailwind Classes
+
+Now you can use Cossistant colors in your components:
+
+```tsx
+<div className="bg-co-background text-co-foreground border border-co-border rounded-co">
+  <h2 className="text-co-primary font-co-sans">Styled with Cossistant tokens</h2>
+</div>
+```
+
+### Custom Trigger with Tailwind
+
+```tsx
+import { Support } from '@cossistant/react';
+
+<Support>
+  <Support.Trigger className="
+    bg-gradient-to-r from-purple-600 to-blue-600
+    hover:from-purple-700 hover:to-blue-700
+    text-white
+    px-6 py-3
+    rounded-full
+    shadow-lg
+    transition-all
+    hover:shadow-xl
+    hover:scale-105
+  ">
+    {({ unreadCount }) => (
+      <>
+        💬 Help
+        {unreadCount > 0 && (
+          <span className="ml-2 bg-red-500 text-white px-2 py-1 rounded-full text-xs">
+            {unreadCount}
+          </span>
+        )}
+      </>
+    )}
+  </Support.Trigger>
+</Support>
+```
+
+## Component-Level Customization
+
+### Widget Sizing
+
+```tsx
+import { Support } from '@cossistant/react';
+
+// Normal size (default)
+<Support />
+
+// Larger size
+<SupportProvider size="larger">
+  <Support />
+</SupportProvider>
+```
+
+### Custom ClassNames
+
+Apply custom classes to specific parts:
+
+```tsx
+<Support
+  classNames={{
+    trigger: 'custom-trigger-class',
+    content: 'custom-content-class',
+  }}
+/>
+```
+
+### Custom Positioning
+
+```tsx
+<Support
+  side="bottom"         // "top" | "bottom" | "left" | "right"
+  align="end"           // "start" | "center" | "end"
+  sideOffset={20}       // Distance from trigger (px)
+  avoidCollisions={true}
+  collisionPadding={16} // Padding from viewport edges
+/>
+```
+
+## Advanced Customization
+
+### Custom Scrollbar
+
+The widget includes custom scrollbar styling that you can override:
+
+```css
+.cossistant .co-scrollbar-thin::-webkit-scrollbar {
+  width: 12px; /* Wider scrollbar */
+}
+
+.cossistant .co-scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--co-primary);
+  border-radius: 6px;
+}
+
+.cossistant .co-scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: var(--co-accent);
+}
+```
+
+### Custom Animations
+
+Add your own animations:
+
+```css
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cossistant [data-state="open"] {
+  animation: slideInUp 0.3s ease-out;
+}
+```
+
+### Typography Customization
+
+```css
+.cossistant {
+  --co-theme-font-sans: 'Inter', system-ui, sans-serif;
+  --co-theme-font-mono: 'Fira Code', monospace;
+}
+
+/* Adjust font sizes */
+.cossistant {
+  font-size: 15px; /* Base size */
+}
+
+.cossistant h1 { font-size: 1.5rem; }
+.cossistant h2 { font-size: 1.25rem; }
+.cossistant p { line-height: 1.6; }
+```
+
+### Mobile Responsiveness
+
+```css
+@media (max-width: 768px) {
+  .cossistant {
+    /* Full-screen on mobile */
+    --co-content-width: 100vw;
+    --co-content-height: 100vh;
+    --co-radius: 0;
+  }
+}
+```
+
+## Component Composition
+
+For complete control, use the composition API:
+
+```tsx
+import { Support } from '@cossistant/react';
+
+<Support.Root theme="dark" className="custom-wrapper">
+  <Support.Trigger className="custom-trigger">
+    <button className="bg-blue-500 text-white px-4 py-2 rounded">
+      Get Help
+    </button>
+  </Support.Trigger>
+  
+  <Support.Content
+    side="bottom"
+    align="end"
+    className="shadow-2xl border-2 border-blue-500"
+  >
+    <Support.Router />
+  </Support.Content>
+</Support.Root>
+```
+
+## Real-World Examples
+
+### Match System Dark Mode
+
+```tsx
+import { useEffect, useState } from 'react';
+import { Support } from '@cossistant/react';
+
+function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    setTheme(mediaQuery.matches ? 'dark' : 'light');
+
+    const handler = (e: MediaQueryListEvent) => {
+      setTheme(e.matches ? 'dark' : 'light');
+    };
+
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
+  }, []);
+
+  return <Support theme={theme} />;
+}
+```
+
+### Glassmorphism Style
+
+```css
+.cossistant {
+  --co-theme-background: rgba(255, 255, 255, 0.7);
+  --co-theme-border: rgba(255, 255, 255, 0.2);
+}
+
+.cossistant [data-content] {
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.dark .cossistant {
+  --co-theme-background: rgba(20, 20, 20, 0.7);
+  --co-theme-border: rgba(255, 255, 255, 0.1);
+}
+```
+
+## Troubleshooting
+
+### Styles Not Applied
+
+1. Ensure CSS is imported:
+   ```tsx
+   import '@cossistant/react/support.css';
+   ```
+
+2. Check CSS import order (Cossistant should be after Tailwind)
+
+3. Verify `.cossistant` wrapper exists in DOM
+
+### CSS Variables Not Working
+
+Use `--co-theme-*` prefix for overrides:
+
+```css
+/* ❌ Won't work */
+--co-primary: red;
+
+/* ✅ Correct */
+--co-theme-primary: red;
+```
+
+### Specificity Issues
+
+Increase specificity for your custom styles:
+
+```css
+/* Higher specificity */
+.cossistant.my-custom-theme {
+  --co-theme-primary: blue;
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/guides/authentication">
+    Identify and track users
+  </Card>
+  <Card title="WebSocket" icon="bolt" href="/guides/websocket-realtime">
+    Real-time updates
+  </Card>
+  <Card title="React Integration" icon="react" href="/guides/react-integration">
+    Core React patterns
+  </Card>
+  <Card title="Components" icon="puzzle" href="/sdk/components/support-window">
+    Component API reference
+  </Card>
+</CardGroup>

@@ -1,0 +1,511 @@
+---
+title: "Feedback Controls"
+description: "Components for collecting customer satisfaction ratings and feedback"
+icon: "star"
+---
+
+The feedback control components provide a complete system for collecting customer satisfaction ratings, comments, and topic selection. These are typically used after a support conversation is resolved.
+
+## Import
+
+```tsx
+import { 
+  FeedbackRatingSelector,
+  FeedbackCommentInput,
+  FeedbackTopicSelect
+} from '@cossistant/react/primitives';
+```
+
+## FeedbackRatingSelector
+
+A 5-star rating selector with hover states and accessibility features.
+
+### Basic Usage
+
+```tsx
+import { FeedbackRatingSelector } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function FeedbackForm() {
+  const [rating, setRating] = useState<number | null>(null);
+  const [hoveredRating, setHoveredRating] = useState<number | null>(null);
+
+  return (
+    <FeedbackRatingSelector
+      value={rating}
+      hoveredValue={hoveredRating}
+      onHoverChange={setHoveredRating}
+      onSelect={setRating}
+    />
+  );
+}
+```
+
+### Props
+
+<ParamField path="value" type="number | null" required>
+  Currently selected rating (1-5). `null` means no rating selected.
+</ParamField>
+
+<ParamField path="hoveredValue" type="number | null">
+  Currently hovered rating (1-5) for preview effect. Controls which stars appear filled during hover.
+</ParamField>
+
+<ParamField path="onHoverChange" type="(value: number | null) => void">
+  Callback fired when the user hovers over a star. Receives the star value (1-5) or `null` when hover ends.
+</ParamField>
+
+<ParamField path="onSelect" type="(value: number) => void">
+  Callback fired when the user clicks a star to select a rating.
+</ParamField>
+
+<ParamField path="disabled" type="boolean" default="false">
+  Whether the rating selector is disabled. When true, prevents interaction and reduces opacity.
+</ParamField>
+
+<ParamField path="size" type="'sm' | 'md'" default="'md'">
+  Size variant:
+  - `sm`: 32px buttons with 16px icons
+  - `md`: 36px buttons with 20px icons
+</ParamField>
+
+<ParamField path="labelForRating" type="(value: number) => string">
+  Function to generate accessible labels for each star. Default: `(value) => "Rate {value} out of 5"`
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes for the container.
+</ParamField>
+
+<ParamField path="buttonClassName" type="string">
+  Additional CSS classes for each star button.
+</ParamField>
+
+<ParamField path="iconClassName" type="string">
+  Additional CSS classes for each star icon.
+</ParamField>
+
+### Examples
+
+#### Small Size
+
+```tsx
+<FeedbackRatingSelector
+  value={rating}
+  onSelect={setRating}
+  size="sm"
+/>
+```
+
+#### Custom Styling
+
+```tsx
+<FeedbackRatingSelector
+  value={rating}
+  onSelect={setRating}
+  className="gap-2"
+  buttonClassName="hover:bg-blue-100"
+  iconClassName="text-yellow-500"
+/>
+```
+
+#### With Custom Labels
+
+```tsx
+<FeedbackRatingSelector
+  value={rating}
+  onSelect={setRating}
+  labelForRating={(value) => {
+    const labels = ['Terrible', 'Poor', 'Okay', 'Good', 'Excellent'];
+    return labels[value - 1];
+  }}
+/>
+```
+
+## FeedbackCommentInput
+
+A textarea for collecting detailed feedback comments.
+
+### Basic Usage
+
+```tsx
+import { FeedbackCommentInput } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function FeedbackForm() {
+  const [comment, setComment] = useState('');
+
+  return (
+    <FeedbackCommentInput
+      value={comment}
+      onValueChange={setComment}
+      placeholder="Tell us more about your experience..."
+      rows={4}
+    />
+  );
+}
+```
+
+### Props
+
+<ParamField path="value" type="string" required>
+  Current text value of the input.
+</ParamField>
+
+<ParamField path="onValueChange" type="(value: string) => void">
+  Callback fired when the text value changes.
+</ParamField>
+
+<ParamField path="invalid" type="boolean" default="false">
+  Whether the input has a validation error. When true, applies error styling (red border).
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes to apply to the textarea.
+</ParamField>
+
+<ParamField path="placeholder" type="string">
+  Placeholder text displayed when empty.
+</ParamField>
+
+<ParamField path="rows" type="number">
+  Number of visible text rows. Standard HTML textarea attribute.
+</ParamField>
+
+<ParamField path="disabled" type="boolean">
+  Whether the input is disabled.
+</ParamField>
+
+### Examples
+
+#### With Validation
+
+```tsx
+function ValidatedCommentInput() {
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState(false);
+
+  const validate = (value: string) => {
+    setError(value.length > 500);
+  };
+
+  return (
+    <div>
+      <FeedbackCommentInput
+        value={comment}
+        onValueChange={(value) => {
+          setComment(value);
+          validate(value);
+        }}
+        invalid={error}
+        placeholder="Maximum 500 characters"
+      />
+      {error && (
+        <p className="text-red-500 text-sm mt-1">
+          Comment is too long
+        </p>
+      )}
+    </div>
+  );
+}
+```
+
+## FeedbackTopicSelect
+
+A dropdown for categorizing feedback by topic.
+
+### Basic Usage
+
+```tsx
+import { FeedbackTopicSelect } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function FeedbackForm() {
+  const [topic, setTopic] = useState('');
+
+  const topics = [
+    'Response Time',
+    'Solution Quality',
+    'Agent Helpfulness',
+    'Product Feedback',
+    'Other'
+  ];
+
+  return (
+    <FeedbackTopicSelect
+      value={topic}
+      onValueChange={setTopic}
+      options={topics}
+      placeholder="What is your feedback about?"
+    />
+  );
+}
+```
+
+### Props
+
+<ParamField path="options" type="string[]" required>
+  Array of topic strings to display in the dropdown.
+</ParamField>
+
+<ParamField path="value" type="string" required>
+  Currently selected topic. Empty string means no selection.
+</ParamField>
+
+<ParamField path="onValueChange" type="(value: string) => void">
+  Callback fired when a topic is selected.
+</ParamField>
+
+<ParamField path="placeholder" type="string" default="'Select a topic...'">
+  Placeholder text displayed when no topic is selected.
+</ParamField>
+
+<ParamField path="invalid" type="boolean" default="false">
+  Whether the select has a validation error. When true, applies error styling (red border).
+</ParamField>
+
+<ParamField path="disabled" type="boolean">
+  Whether the select is disabled.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes for the select element.
+</ParamField>
+
+<ParamField path="wrapperClassName" type="string">
+  Additional CSS classes for the wrapper container.
+</ParamField>
+
+<ParamField path="iconClassName" type="string">
+  Additional CSS classes for the chevron icon.
+</ParamField>
+
+## Complete Feedback Form Example
+
+Here's a complete example combining all three feedback components:
+
+```tsx
+import {
+  FeedbackRatingSelector,
+  FeedbackCommentInput,
+  FeedbackTopicSelect
+} from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function CompleteFeedbackForm() {
+  const [rating, setRating] = useState<number | null>(null);
+  const [hoveredRating, setHoveredRating] = useState<number | null>(null);
+  const [topic, setTopic] = useState('');
+  const [comment, setComment] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const topics = [
+    'Response Time',
+    'Solution Quality',
+    'Agent Helpfulness',
+    'Product Feedback',
+    'Other'
+  ];
+
+  const handleSubmit = async () => {
+    if (!rating) return;
+
+    setIsSubmitting(true);
+    try {
+      await submitFeedback({
+        rating,
+        topic: topic || undefined,
+        comment: comment.trim() || undefined
+      });
+      
+      // Reset form
+      setRating(null);
+      setTopic('');
+      setComment('');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const canSubmit = rating !== null && !isSubmitting;
+
+  return (
+    <div className="space-y-4 p-6 bg-white rounded-lg border">
+      <div>
+        <h3 className="font-medium mb-2">How was your experience?</h3>
+        <FeedbackRatingSelector
+          value={rating}
+          hoveredValue={hoveredRating}
+          onHoverChange={setHoveredRating}
+          onSelect={setRating}
+          className="justify-center"
+        />
+      </div>
+
+      {rating && (
+        <>
+          <FeedbackTopicSelect
+            value={topic}
+            onValueChange={setTopic}
+            options={topics}
+            placeholder="What is your feedback about? (optional)"
+          />
+
+          <FeedbackCommentInput
+            value={comment}
+            onValueChange={setComment}
+            placeholder="Tell us more about your experience... (optional)"
+            rows={4}
+          />
+
+          <button
+            onClick={handleSubmit}
+            disabled={!canSubmit}
+            className={
+              `w-full py-2 px-4 rounded-lg font-medium transition-colors ${
+                canSubmit
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              }`
+            }
+          >
+            {isSubmitting ? 'Submitting...' : 'Submit Feedback'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+```
+
+## ConversationResolvedFeedback
+
+A pre-built component combining all feedback controls with conversation status handling:
+
+```tsx
+import { ConversationResolvedFeedback } from '@cossistant/react/support';
+import { ConversationStatus } from '@cossistant/types';
+
+function SupportChat() {
+  const { conversation, submitRating } = useConversation();
+
+  return (
+    <div>
+      {/* Chat messages */}
+      
+      <ConversationResolvedFeedback
+        status={conversation.status}
+        rating={conversation.rating}
+        onRate={submitRating}
+      />
+    </div>
+  );
+}
+```
+
+### Props
+
+<ParamField path="status" type="ConversationStatus | null" required>
+  Current conversation status. Shows feedback form only when status is `RESOLVED`.
+</ParamField>
+
+<ParamField path="rating" type="number | null" required>
+  Current rating value. When not null, shows thank you message instead of form.
+</ParamField>
+
+<ParamField path="onRate" type="(rating: number, comment?: string) => void | Promise<void>">
+  Callback fired when feedback is submitted. Receives rating (1-5) and optional comment.
+</ParamField>
+
+<ParamField path="isSubmitting" type="boolean" default="false">
+  Whether the feedback is currently being submitted. Disables interaction during submission.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes for the container.
+</ParamField>
+
+## Accessibility Features
+
+### FeedbackRatingSelector
+- Each star is a focusable button
+- `aria-label` describes each star's value
+- Keyboard navigation with Tab
+- Activates with Enter/Space
+
+### FeedbackCommentInput
+- Standard textarea with all native keyboard support
+- Links to error messages via `aria-describedby`
+- `aria-invalid` when validation fails
+
+### FeedbackTopicSelect
+- Native `<select>` element for full accessibility
+- Keyboard navigation with arrows
+- Searchable by typing on most platforms
+
+## Styling
+
+All components support custom styling through className props:
+
+```tsx
+// Dark theme example
+<div className="bg-gray-900 p-6 rounded-lg">
+  <FeedbackRatingSelector
+    value={rating}
+    onSelect={setRating}
+    buttonClassName="hover:bg-gray-800"
+    iconClassName="text-yellow-400"
+  />
+  
+  <FeedbackCommentInput
+    value={comment}
+    onValueChange={setComment}
+    className="bg-gray-800 border-gray-700 text-white"
+  />
+</div>
+```
+
+## Related Components
+
+- [ConversationTimeline](/sdk/components/conversation-timeline) - Display conversation
+- [MultimodalInput](/sdk/components/message-composer) - Message input
+- [SupportWindow](/sdk/components/support-window) - Dialog container
+
+## Type Definitions
+
+```typescript
+type FeedbackRatingSelectorProps = {
+  value: number | null;
+  hoveredValue?: number | null;
+  onHoverChange?: (value: number | null) => void;
+  onSelect?: (value: number) => void;
+  disabled?: boolean;
+  className?: string;
+  buttonClassName?: string;
+  iconClassName?: string;
+  size?: 'sm' | 'md';
+  labelForRating?: (value: number) => string;
+};
+
+type FeedbackCommentInputProps = Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "onChange" | "value"
+> & {
+  value: string;
+  onValueChange?: (value: string) => void;
+  invalid?: boolean;
+};
+
+type FeedbackTopicSelectProps = Omit<
+  React.SelectHTMLAttributes<HTMLSelectElement>,
+  "children" | "onChange" | "value"
+> & {
+  options: string[];
+  value: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  invalid?: boolean;
+  wrapperClassName?: string;
+  iconClassName?: string;
+};
+```

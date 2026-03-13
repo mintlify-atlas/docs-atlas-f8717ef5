@@ -1,0 +1,365 @@
+---
+title: WebSocket Overview
+description: Real-time bidirectional communication with the Cossistant API
+---
+
+## Introduction
+
+The Cossistant WebSocket API provides real-time, bidirectional communication between your application and the Cossistant platform. Use WebSockets to receive instant updates about conversations, messages, visitor activity, and system events.
+
+## WebSocket URL
+
+Connect to the WebSocket endpoint at:
+
+```
+wss://your-api-domain/ws
+```
+
+The exact domain depends on your deployment configuration.
+
+## Authentication Methods
+
+The WebSocket API supports two authentication methods:
+
+### API Key Authentication
+
+For server-side or non-browser clients, use API key authentication:
+
+**Via Headers:**
+
+```javascript
+const ws = new WebSocket('wss://api.example.com/ws', {
+  headers: {
+    'Authorization': 'Bearer YOUR_PRIVATE_KEY',
+    'X-Public-Key': 'YOUR_PUBLIC_KEY',
+    'X-Visitor-Id': 'visitor_123' // Optional
+  }
+});
+```
+
+**Via Query Parameters:**
+
+For browser-based WebSocket connections (which don't support custom headers):
+
+```javascript
+const params = new URLSearchParams({
+  token: 'YOUR_PRIVATE_KEY',
+  publicKey: 'YOUR_PUBLIC_KEY',
+  visitorId: 'visitor_123', // Optional
+  websiteId: 'website_123'  // Optional
+});
+
+const ws = new WebSocket(`wss://api.example.com/ws?${params}`);
+```
+
+### Session Authentication
+
+For authenticated dashboard users, use session-based authentication:
+
+```javascript
+const params = new URLSearchParams({
+  sessionToken: 'YOUR_SESSION_TOKEN',
+  websiteId: 'website_123' // Optional
+});
+
+const ws = new WebSocket(`wss://api.example.com/ws?${params}`);
+```
+
+<Note>
+Session tokens can also be passed via cookie-based authentication automatically in browser environments.
+</Note>
+
+## Connection Lifecycle
+
+### 1. Establishing Connection
+
+When you connect to the WebSocket, authentication is performed during the upgrade phase:
+
+```javascript
+const ws = new WebSocket('wss://api.example.com/ws?token=YOUR_KEY');
+
+ws.onopen = () => {
+  console.log('WebSocket connected');
+};
+```
+
+### 2. Connection Established
+
+Upon successful authentication, you'll receive a `CONNECTION_ESTABLISHED` message:
+
+```json
+{
+  "type": "CONNECTION_ESTABLISHED",
+  "payload": {
+    "connectionId": "conn_1234567890_abc123",
+    "userId": "user_123",
+    "visitorId": "visitor_456",
+    "organizationId": "org_789",
+    "websiteId": "website_012",
+    "timestamp": 1678901234567
+  }
+}
+```
+
+<ResponseField name="connectionId" type="string" required>
+  Unique identifier for this WebSocket connection
+</ResponseField>
+
+<ResponseField name="userId" type="string | null">
+  ID of the authenticated user (for dashboard connections)
+</ResponseField>
+
+<ResponseField name="visitorId" type="string | null">
+  ID of the visitor (for widget connections)
+</ResponseField>
+
+<ResponseField name="organizationId" type="string">
+  Organization ID associated with the connection
+</ResponseField>
+
+<ResponseField name="websiteId" type="string">
+  Website ID associated with the connection
+</ResponseField>
+
+<ResponseField name="timestamp" type="number">
+  Unix timestamp (milliseconds) when connection was established
+</ResponseField>
+
+### 3. Receiving Events
+
+After connection, you'll receive real-time events as they occur:
+
+```javascript
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  
+  switch (message.type) {
+    case 'timelineItemCreated':
+      console.log('New message:', message.payload);
+      break;
+    case 'conversationTyping':
+      console.log('User is typing...');
+      break;
+    // Handle other event types
+  }
+};
+```
+
+### 4. Sending Events
+
+Clients can send specific event types to the server:
+
+```javascript
+// Send typing indicator
+ws.send(JSON.stringify({
+  type: 'conversationTyping',
+  payload: {
+    conversationId: 'conv_123',
+    isTyping: true,
+    visitorPreview: 'Hello, I need help with...' // Optional
+  }
+}));
+
+// Mark conversation as seen
+ws.send(JSON.stringify({
+  type: 'conversationSeen',
+  payload: {
+    conversationId: 'conv_123'
+  }
+}));
+```
+
+<Warning>
+Clients can only send `conversationTyping` and `conversationSeen` events. All other event types are server-only and will be rejected.
+</Warning>
+
+## Client Libraries
+
+### JavaScript/Browser
+
+```javascript
+class CossistantWebSocket {
+  constructor(apiUrl, apiKey) {
+    this.ws = new WebSocket(`${apiUrl}/ws?token=${apiKey}`);
+    this.setupHandlers();
+  }
+  
+  setupHandlers() {
+    this.ws.onopen = () => {
+      console.log('Connected to Cossistant');
+    };
+    
+    this.ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      this.handleEvent(message);
+    };
+    
+    this.ws.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+    
+    this.ws.onclose = (event) => {
+      console.log('Disconnected:', event.code, event.reason);
+      this.reconnect();
+    };
+  }
+  
+  handleEvent(message) {
+    // Implement your event handling logic
+  }
+  
+  send(type, payload) {
+    this.ws.send(JSON.stringify({ type, payload }));
+  }
+  
+  reconnect() {
+    setTimeout(() => {
+      this.ws = new WebSocket(this.ws.url);
+      this.setupHandlers();
+    }, 5000);
+  }
+}
+
+// Usage
+const client = new CossistantWebSocket(
+  'wss://api.example.com',
+  'your_private_key'
+);
+```
+
+### Node.js
+
+```javascript
+import WebSocket from 'ws';
+
+const ws = new WebSocket('wss://api.example.com/ws', {
+  headers: {
+    'Authorization': 'Bearer YOUR_PRIVATE_KEY',
+    'X-Public-Key': 'YOUR_PUBLIC_KEY'
+  }
+});
+
+ws.on('open', () => {
+  console.log('Connected');
+});
+
+ws.on('message', (data) => {
+  const message = JSON.parse(data.toString());
+  console.log('Received:', message);
+});
+
+ws.on('error', (error) => {
+  console.error('Error:', error);
+});
+
+ws.on('close', (code, reason) => {
+  console.log('Closed:', code, reason.toString());
+});
+```
+
+### Python
+
+```python
+import asyncio
+import websockets
+import json
+
+async def connect():
+    uri = "wss://api.example.com/ws"
+    headers = {
+        "Authorization": "Bearer YOUR_PRIVATE_KEY",
+        "X-Public-Key": "YOUR_PUBLIC_KEY"
+    }
+    
+    async with websockets.connect(uri, extra_headers=headers) as ws:
+        # Wait for connection established message
+        message = await ws.recv()
+        data = json.loads(message)
+        print(f"Connected: {data}")
+        
+        # Listen for events
+        async for message in ws:
+            event = json.loads(message)
+            print(f"Event: {event['type']}")
+            # Handle event
+
+asyncio.run(connect())
+```
+
+## Message Format
+
+All WebSocket messages follow a consistent format:
+
+```typescript
+interface WebSocketMessage {
+  type: string;           // Event type identifier
+  payload: object;        // Event-specific data
+}
+```
+
+### Sent Messages (Client → Server)
+
+```json
+{
+  "type": "conversationTyping",
+  "payload": {
+    "conversationId": "conv_123",
+    "isTyping": true
+  }
+}
+```
+
+### Received Messages (Server → Client)
+
+```json
+{
+  "type": "timelineItemCreated",
+  "payload": {
+    "websiteId": "website_123",
+    "organizationId": "org_456",
+    "conversationId": "conv_789",
+    "item": {
+      "id": "item_012",
+      "text": "Hello, how can I help?",
+      "type": "message",
+      "userId": "user_345",
+      "createdAt": "2024-03-13T10:30:00Z"
+    }
+  }
+}
+```
+
+## Best Practices
+
+### Connection Management
+
+1. **Implement reconnection logic**: Handle disconnections gracefully with exponential backoff
+2. **Use heartbeats**: Send periodic `ping` messages to keep the connection alive
+3. **Handle authentication errors**: Properly handle 403 (Forbidden) and 401 (Unauthorized) close codes
+
+### Performance
+
+1. **Batch operations**: When possible, batch multiple state changes before sending events
+2. **Filter events client-side**: Only process events relevant to your current view
+3. **Use connection pooling**: For server-side applications, maintain persistent connections
+
+### Security
+
+1. **Secure credentials**: Never expose API keys in client-side code
+2. **Use HTTPS origins**: Ensure your origin is properly configured for API key validation
+3. **Validate event data**: Always validate incoming event data before processing
+
+## Error Handling
+
+See the [Connection Guide](/api/websocket/connection#error-handling) for detailed information on error handling, including error codes, retry strategies, and troubleshooting.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Events Reference" icon="bolt" href="/api/websocket/events">
+    Explore all available WebSocket events
+  </Card>
+  <Card title="Connection Guide" icon="link" href="/api/websocket/connection">
+    Learn about authentication, heartbeats, and error handling
+  </Card>
+</CardGroup>

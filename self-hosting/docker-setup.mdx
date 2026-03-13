@@ -1,0 +1,483 @@
+---
+title: Docker Setup
+description: Set up Cossistant using Docker and Docker Compose
+---
+
+## Prerequisites
+
+Before you begin, ensure you have:
+
+- Docker 20.10+ installed
+- Docker Compose v2.0+ installed
+- At least 4GB of available RAM
+- Basic familiarity with Docker and command line
+
+<Note>
+  If you don't have Docker installed, visit [docker.com](https://docs.docker.com/get-docker/) for installation instructions.
+</Note>
+
+## Quick Start
+
+Get Cossistant running locally in under 5 minutes.
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/cossistant/cossistant.git
+    cd cossistant
+    ```
+  </Step>
+  
+  <Step title="Copy environment file">
+    ```bash
+    cp .env.example .env
+    ```
+    
+    Edit `.env` with your configuration. See [Environment Variables](/self-hosting/environment-variables) for details.
+  </Step>
+  
+  <Step title="Start services with Docker Compose">
+    ```bash
+    docker-compose up -d
+    ```
+    
+    This starts PostgreSQL and Redis. The API and workers run separately via Bun.
+  </Step>
+  
+  <Step title="Install dependencies">
+    ```bash
+    bun install
+    ```
+  </Step>
+  
+  <Step title="Run database migrations">
+    ```bash
+    cd apps/api
+    bun run db:migrate
+    ```
+  </Step>
+  
+  <Step title="Start the application">
+    ```bash
+    # Terminal 1 - API server
+    cd apps/api
+    bun run dev
+    
+    # Terminal 2 - Workers
+    cd apps/workers
+    bun run dev
+    ```
+  </Step>
+</Steps>
+
+## Docker Compose Configuration
+
+The included `docker-compose.yml` sets up the core infrastructure services:
+
+```yaml
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cossistant
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
+```
+
+### Service Details
+
+#### PostgreSQL with pgvector
+
+<Card title="PostgreSQL 17 + pgvector" icon="database">
+  Uses the official pgvector image which includes PostgreSQL 17 with the vector extension for AI embeddings.
+  
+  - **Port**: 5432
+  - **Default credentials**: postgres/postgres
+  - **Database**: cossistant
+  - **Volume**: Persistent storage for database files
+</Card>
+
+<Warning>
+  Change the default PostgreSQL password before deploying to production!
+</Warning>
+
+#### Redis
+
+<Card title="Redis 7 Alpine" icon="bolt">
+  Lightweight Redis instance for caching, sessions, and real-time pub/sub.
+  
+  - **Port**: 6379
+  - **Volume**: Persistent storage for Redis data
+  - **Image**: Alpine-based for minimal size
+</Card>
+
+## Building API and Worker Containers
+
+For production deployments, you can containerize the API and workers:
+
+### API Server
+
+The `Dockerfile.api` builds a containerized API server:
+
+```dockerfile
+FROM node:20-slim
+
+WORKDIR /app
+
+# Install bun
+RUN npm install -g bun
+
+# Copy package files
+COPY package.json bun.lock turbo.json ./
+COPY apps/api/package.json ./apps/api/
+COPY packages/*/package.json ./packages/*/
+
+# Install dependencies
+RUN bun install
+
+# Copy source files
+COPY . .
+
+# Build dependencies
+RUN bunx turbo run build --filter=@cossistant/api^...
+
+# Run with bun runtime
+CMD ["bun", "run", "apps/api/src/index.ts"]
+```
+
+**Build and run:**
+
+```bash
+docker build -f Dockerfile.api -t cossistant-api .
+docker run -p 8787:8787 --env-file .env cossistant-api
+```
+
+### Worker Service
+
+The `Dockerfile.workers` builds the background worker service:
+
+```dockerfile
+FROM node:20-slim
+
+WORKDIR /app
+
+# Install bun
+RUN npm install -g bun
+
+# Copy package files
+COPY package.json bun.lock turbo.json ./
+COPY apps/workers/package.json ./apps/workers/
+COPY packages/*/package.json ./packages/*/
+
+# Install dependencies
+RUN bun install
+
+# Copy source files
+COPY . .
+
+# Build dependencies
+RUN bunx turbo run build --filter=@cossistant/workers^...
+
+# Run with bun runtime
+CMD ["bun", "run", "apps/workers/src/index.ts"]
+```
+
+**Build and run:**
+
+```bash
+docker build -f Dockerfile.workers -t cossistant-workers .
+docker run --env-file .env cossistant-workers
+```
+
+## Production Docker Compose
+
+For a complete production setup, extend the base `docker-compose.yml`:
+
+```yaml
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${DATABASE_USERNAME}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: ${DATABASE_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: always
+    ports:
+      - "8787:8787"
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      REDIS_URL: redis://redis:6379
+      PORT: 8787
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  workers:
+    build:
+      context: .
+      dockerfile: Dockerfile.workers
+    restart: always
+    env_file:
+      - .env
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+```
+
+## Container Networking
+
+### Internal Communication
+
+Services communicate using Docker's internal DNS:
+
+- **API → PostgreSQL**: `postgres:5432`
+- **API → Redis**: `redis:6379`
+- **Workers → PostgreSQL**: `postgres:5432`
+- **Workers → Redis**: `redis:6379`
+
+<Note>
+  When running services in Docker, use service names (e.g., `postgres`) instead of `localhost` for internal connections.
+</Note>
+
+### External Access
+
+Map ports to access services from your host:
+
+- **API**: `http://localhost:8787`
+- **PostgreSQL**: `localhost:5432`
+- **Redis**: `localhost:6379`
+
+## Docker Commands
+
+### Start Services
+
+```bash
+# Start all services in background
+docker-compose up -d
+
+# Start with build
+docker-compose up -d --build
+
+# Start specific service
+docker-compose up -d postgres
+```
+
+### View Logs
+
+```bash
+# All services
+docker-compose logs -f
+
+# Specific service
+docker-compose logs -f api
+
+# Last 100 lines
+docker-compose logs --tail=100 api
+```
+
+### Stop Services
+
+```bash
+# Stop all services
+docker-compose down
+
+# Stop and remove volumes (CAUTION: deletes data)
+docker-compose down -v
+```
+
+### Restart Services
+
+```bash
+# Restart all
+docker-compose restart
+
+# Restart specific service
+docker-compose restart api
+```
+
+### Execute Commands in Containers
+
+```bash
+# Open shell in API container
+docker-compose exec api sh
+
+# Run migrations
+docker-compose exec api bun run db:migrate
+
+# Access PostgreSQL
+docker-compose exec postgres psql -U postgres -d cossistant
+
+# Access Redis CLI
+docker-compose exec redis redis-cli
+```
+
+## Troubleshooting
+
+### Port Already in Use
+
+If you see "port is already allocated" errors:
+
+```bash
+# Find process using port 5432
+lsof -i :5432
+
+# Kill the process or change the port in docker-compose.yml
+ports:
+  - "5433:5432"  # Use 5433 on host
+```
+
+### Container Won't Start
+
+Check logs for errors:
+
+```bash
+docker-compose logs postgres
+docker-compose logs redis
+```
+
+### Database Connection Issues
+
+<Steps>
+  <Step title="Verify PostgreSQL is running">
+    ```bash
+    docker-compose ps postgres
+    ```
+  </Step>
+  
+  <Step title="Check PostgreSQL logs">
+    ```bash
+    docker-compose logs postgres
+    ```
+  </Step>
+  
+  <Step title="Test connection">
+    ```bash
+    docker-compose exec postgres psql -U postgres -d cossistant -c "SELECT version();"
+    ```
+  </Step>
+  
+  <Step title="Verify environment variables">
+    Check that `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, and `DATABASE_NAME` are correctly set in `.env`.
+  </Step>
+</Steps>
+
+### Redis Connection Issues
+
+Test Redis connectivity:
+
+```bash
+docker-compose exec redis redis-cli ping
+# Should return: PONG
+```
+
+## Performance Tuning
+
+### PostgreSQL Optimization
+
+For production workloads, tune PostgreSQL settings:
+
+```yaml
+postgres:
+  image: pgvector/pgvector:pg17
+  command:
+    - postgres
+    - -c
+    - shared_buffers=256MB
+    - -c
+    - max_connections=200
+    - -c
+    - effective_cache_size=1GB
+```
+
+### Redis Optimization
+
+Enable persistence and configure memory:
+
+```yaml
+redis:
+  image: redis:7-alpine
+  command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru --appendonly yes
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Environment Variables" icon="gear" href="/self-hosting/environment-variables">
+    Configure all required environment variables
+  </Card>
+  
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Run migrations and set up the database
+  </Card>
+</CardGroup>

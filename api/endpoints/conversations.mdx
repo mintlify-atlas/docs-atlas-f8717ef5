@@ -1,0 +1,518 @@
+---
+title: 'Conversations'
+description: 'Create and manage conversations with visitors'
+icon: 'messages'
+---
+
+## Overview
+
+The Conversations API allows you to create conversations, retrieve conversation details, list conversations for a visitor, mark conversations as seen, report typing indicators, and submit visitor ratings.
+
+## Create a Conversation
+
+<ParamField path="POST /conversations" type="endpoint">
+  Create a new conversation, optionally with initial timeline items (messages or events).
+</ParamField>
+
+### Request Body
+
+<ParamField body="visitorId" type="string">
+  The visitor ID who owns this conversation. Can also be passed via `X-Visitor-Id` header.
+</ParamField>
+
+<ParamField body="conversationId" type="string" optional>
+  Optional conversation ID for idempotent conversation creation. If not provided, a new ID will be generated.
+</ParamField>
+
+<ParamField body="defaultTimelineItems" type="array" optional>
+  Array of initial timeline items (messages or events) to create with the conversation.
+
+  Each item can include:
+  - `id` (string, optional): Timeline item ID
+  - `type` (string): Type of timeline item (e.g., "message", "event")
+  - `text` (string, optional): Text content for messages
+  - `parts` (array, optional): Message parts (text, images, etc.)
+  - `visibility` (string, optional): "public" or "private"
+  - `userId` (string, optional): User ID if sent by a team member
+  - `aiAgentId` (string, optional): AI agent ID if sent by an AI
+  - `visitorId` (string, optional): Visitor ID if sent by a visitor
+  - `createdAt` (string, optional): ISO 8601 timestamp
+</ParamField>
+
+### Response
+
+<ResponseField name="conversation" type="object">
+  The created conversation object
+
+  <ResponseField name="id" type="string">
+    Conversation ID
+  </ResponseField>
+
+  <ResponseField name="title" type="string">
+    Conversation title (if set)
+  </ResponseField>
+
+  <ResponseField name="status" type="string">
+    Conversation status: "open", "pending", "resolved", "spam"
+  </ResponseField>
+
+  <ResponseField name="visitorId" type="string">
+    The visitor who owns this conversation
+  </ResponseField>
+
+  <ResponseField name="websiteId" type="string">
+    Website ID
+  </ResponseField>
+
+  <ResponseField name="createdAt" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+
+  <ResponseField name="updatedAt" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+
+  <ResponseField name="visitorRating" type="number" optional>
+    Visitor rating (1-5) if submitted
+  </ResponseField>
+
+  <ResponseField name="visitorRatingAt" type="string" optional>
+    When the rating was submitted
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="initialTimelineItems" type="array">
+  Array of timeline items created with the conversation
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.cossistant.com/v1/conversations \
+  -H "Authorization: Bearer sk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "visitorId": "01JG000000000000000000000",
+    "conversationId": "01JG111111111111111111111",
+    "defaultTimelineItems": [
+      {
+        "type": "message",
+        "text": "Hello, I need help with my order",
+        "visibility": "public",
+        "visitorId": "01JG000000000000000000000"
+      }
+    ]
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "conversation": {
+    "id": "01JG111111111111111111111",
+    "status": "open",
+    "visitorId": "01JG000000000000000000000",
+    "websiteId": "01JG222222222222222222222",
+    "createdAt": "2024-03-13T10:00:00.000Z",
+    "updatedAt": "2024-03-13T10:00:00.000Z",
+    "visitorRating": null,
+    "visitorRatingAt": null
+  },
+  "initialTimelineItems": [
+    {
+      "id": "01JG333333333333333333333",
+      "conversationId": "01JG111111111111111111111",
+      "type": "message",
+      "text": "Hello, I need help with my order",
+      "visibility": "public",
+      "visitorId": "01JG000000000000000000000",
+      "createdAt": "2024-03-13T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+### Error Responses
+
+<ResponseField name="409 Conflict" type="error">
+  Returned when the conversation ID already exists for a different visitor or when a timeline item ID conflicts.
+
+  ```json
+  {
+    "code": "CONVERSATION_ID_CONFLICT",
+    "error": "Conversation ID already exists for another visitor"
+  }
+  ```
+</ResponseField>
+
+---
+
+## List Conversations
+
+<ParamField path="GET /conversations" type="endpoint">
+  Fetch a paginated list of conversations for a specific visitor.
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="visitorId" type="string" required>
+  The visitor ID to fetch conversations for. Can also be passed via `X-Visitor-Id` header.
+</ParamField>
+
+<ParamField query="status" type="string" optional>
+  Filter by conversation status: "open", "pending", "resolved", "spam"
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number for pagination
+</ParamField>
+
+<ParamField query="limit" type="number" default="20">
+  Number of items per page (max 100)
+</ParamField>
+
+<ParamField query="orderBy" type="string" default="updatedAt">
+  Field to sort by: "createdAt", "updatedAt"
+</ParamField>
+
+<ParamField query="order" type="string" default="desc">
+  Sort order: "asc" or "desc"
+</ParamField>
+
+### Response
+
+<ResponseField name="conversations" type="array">
+  Array of conversation objects
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata
+
+  <ResponseField name="page" type="number">
+    Current page number
+  </ResponseField>
+
+  <ResponseField name="limit" type="number">
+    Items per page
+  </ResponseField>
+
+  <ResponseField name="total" type="number">
+    Total number of conversations
+  </ResponseField>
+
+  <ResponseField name="hasNextPage" type="boolean">
+    Whether there are more pages
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET "https://api.cossistant.com/v1/conversations?visitorId=01JG000000000000000000000&status=open&page=1&limit=20" \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+---
+
+## Get a Conversation
+
+<ParamField path="GET /conversations/:conversationId" type="endpoint">
+  Fetch a specific conversation by its ID.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Response
+
+<ResponseField name="conversation" type="object">
+  The conversation object with all details, including the last timeline item.
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET https://api.cossistant.com/v1/conversations/01JG111111111111111111111 \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+---
+
+## Mark Conversation as Seen
+
+<ParamField path="POST /conversations/:conversationId/seen" type="endpoint">
+  Record when a visitor last viewed a conversation (read receipt).
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Request Body
+
+<ParamField body="visitorId" type="string" optional>
+  The visitor ID. Can also be passed via `X-Visitor-Id` header.
+</ParamField>
+
+### Response
+
+<ResponseField name="conversationId" type="string">
+  The conversation ID
+</ResponseField>
+
+<ResponseField name="lastSeenAt" type="string">
+  ISO 8601 timestamp when the conversation was marked as seen
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.cossistant.com/v1/conversations/01JG111111111111111111111/seen \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Content-Type: application/json"
+```
+
+---
+
+## Report Typing Indicator
+
+<ParamField path="POST /conversations/:conversationId/typing" type="endpoint">
+  Emit a typing indicator event for a visitor.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Request Body
+
+<ParamField body="isTyping" type="boolean" required>
+  Whether the visitor is currently typing
+</ParamField>
+
+<ParamField body="visitorId" type="string" optional>
+  The visitor ID. Can also be passed via `X-Visitor-Id` header.
+</ParamField>
+
+<ParamField body="visitorPreview" type="string" optional>
+  Preview of what the visitor is typing (max 2000 characters)
+</ParamField>
+
+### Response
+
+<ResponseField name="conversationId" type="string">
+  The conversation ID
+</ResponseField>
+
+<ResponseField name="isTyping" type="boolean">
+  Whether the visitor is typing
+</ResponseField>
+
+<ResponseField name="visitorPreview" type="string">
+  Preview text (if provided)
+</ResponseField>
+
+<ResponseField name="sentAt" type="string">
+  ISO 8601 timestamp
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.cossistant.com/v1/conversations/01JG111111111111111111111/typing \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "isTyping": true,
+    "visitorPreview": "I am looking for..."
+  }'
+```
+
+---
+
+## Submit Conversation Rating
+
+<ParamField path="POST /conversations/:conversationId/rating" type="endpoint">
+  Submit a visitor rating (1-5 stars) for a resolved conversation.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Request Body
+
+<ParamField body="rating" type="number" required>
+  Rating from 1 to 5
+</ParamField>
+
+<ParamField body="comment" type="string" optional>
+  Optional feedback comment
+</ParamField>
+
+<ParamField body="visitorId" type="string" optional>
+  The visitor ID. Can also be passed via `X-Visitor-Id` header.
+</ParamField>
+
+### Response
+
+<ResponseField name="conversationId" type="string">
+  The conversation ID
+</ResponseField>
+
+<ResponseField name="rating" type="number">
+  The submitted rating
+</ResponseField>
+
+<ResponseField name="ratedAt" type="string">
+  ISO 8601 timestamp when the rating was submitted
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X POST https://api.cossistant.com/v1/conversations/01JG111111111111111111111/rating \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rating": 5,
+    "comment": "Great support, very helpful!"
+  }'
+```
+
+### Error Responses
+
+<ResponseField name="403 Forbidden" type="error">
+  Returned when the conversation is not resolved yet.
+
+  ```json
+  {
+    "error": "Conversation must be resolved before submitting a rating"
+  }
+  ```
+</ResponseField>
+
+---
+
+## Get Conversation Seen Data
+
+<ParamField path="GET /conversations/:conversationId/seen" type="endpoint">
+  Fetch read receipts showing who has seen the conversation and when.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Response
+
+<ResponseField name="seenData" type="array">
+  Array of seen data objects
+
+  <ResponseField name="userId" type="string" optional>
+    User ID (if seen by a team member)
+  </ResponseField>
+
+  <ResponseField name="visitorId" type="string" optional>
+    Visitor ID (if seen by a visitor)
+  </ResponseField>
+
+  <ResponseField name="lastSeenAt" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET https://api.cossistant.com/v1/conversations/01JG111111111111111111111/seen \
+  -H "X-Public-Key: pk_test_xxx"
+```
+
+---
+
+## Get Conversation Timeline
+
+<ParamField path="GET /conversations/:conversationId/timeline" type="endpoint">
+  Fetch paginated timeline items (messages and events) for a conversation.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="conversationId" type="string" required>
+  The conversation ID
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="limit" type="number" default="50">
+  Number of items to return (max 100)
+</ParamField>
+
+<ParamField query="cursor" type="string" optional>
+  Pagination cursor for fetching the next page
+</ParamField>
+
+### Response
+
+<ResponseField name="items" type="array">
+  Array of timeline item objects (messages and events)
+</ResponseField>
+
+<ResponseField name="nextCursor" type="string">
+  Cursor for the next page (null if no more pages)
+</ResponseField>
+
+<ResponseField name="hasNextPage" type="boolean">
+  Whether there are more items to fetch
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET "https://api.cossistant.com/v1/conversations/01JG111111111111111111111/timeline?limit=50" \
+  -H "X-Public-Key: pk_test_xxx"
+```
+
+### Example Response
+
+```json
+{
+  "items": [
+    {
+      "id": "01JG333333333333333333333",
+      "conversationId": "01JG111111111111111111111",
+      "type": "message",
+      "text": "Hello, I need help with my order",
+      "parts": [
+        {
+          "type": "text",
+          "text": "Hello, I need help with my order"
+        }
+      ],
+      "visibility": "public",
+      "visitorId": "01JG000000000000000000000",
+      "userId": null,
+      "aiAgentId": null,
+      "createdAt": "2024-03-13T10:00:00.000Z"
+    }
+  ],
+  "nextCursor": "01JG333333333333333333333",
+  "hasNextPage": false
+}
+```

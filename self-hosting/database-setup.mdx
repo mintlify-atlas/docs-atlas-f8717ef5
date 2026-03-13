@@ -1,0 +1,684 @@
+---
+title: Database Setup
+description: Set up PostgreSQL with pgvector, run migrations, and manage your database
+---
+
+## Overview
+
+Cossistant uses PostgreSQL 17 with the pgvector extension for storing conversations, messages, user data, and AI embeddings.
+
+## Prerequisites
+
+<Steps>
+  <Step title="PostgreSQL 17 installed">
+    With pgvector extension support
+  </Step>
+  
+  <Step title="Environment variables configured">
+    See [Environment Variables](/self-hosting/environment-variables)
+  </Step>
+  
+  <Step title="Database credentials">
+    Username, password, and connection details
+  </Step>
+</Steps>
+
+## PostgreSQL with pgvector
+
+### Using Docker (Recommended)
+
+The easiest way to get PostgreSQL with pgvector:
+
+```bash
+docker-compose up -d postgres
+```
+
+This starts PostgreSQL 17 with pgvector using the official `pgvector/pgvector:pg17` image.
+
+### Manual Installation
+
+If you're not using Docker:
+
+<Tabs>
+  <Tab title="Ubuntu/Debian">
+    ```bash
+    # Add PostgreSQL repository
+    sudo apt install -y postgresql-common
+    sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+    
+    # Install PostgreSQL 17
+    sudo apt update
+    sudo apt install -y postgresql-17 postgresql-contrib-17
+    
+    # Install pgvector
+    sudo apt install -y postgresql-17-pgvector
+    
+    # Start PostgreSQL
+    sudo systemctl start postgresql
+    sudo systemctl enable postgresql
+    ```
+  </Tab>
+  
+  <Tab title="macOS">
+    ```bash
+    # Install PostgreSQL
+    brew install postgresql@17
+    
+    # Install pgvector
+    brew install pgvector
+    
+    # Start PostgreSQL
+    brew services start postgresql@17
+    ```
+  </Tab>
+  
+  <Tab title="From Source">
+    ```bash
+    # Install PostgreSQL 17
+    # Follow official guide: https://www.postgresql.org/download/
+    
+    # Build and install pgvector
+    git clone https://github.com/pgvector/pgvector.git
+    cd pgvector
+    make
+    sudo make install
+    ```
+  </Tab>
+</Tabs>
+
+### Enable pgvector Extension
+
+Connect to your database and enable the extension:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+## Create Database
+
+<Steps>
+  <Step title="Connect to PostgreSQL">
+    ```bash
+    # Using Docker
+    docker-compose exec postgres psql -U postgres
+    
+    # Local installation
+    psql -U postgres
+    ```
+  </Step>
+  
+  <Step title="Create database and user">
+    ```sql
+    -- Create database
+    CREATE DATABASE cossistant;
+    
+    -- Create user (if needed)
+    CREATE USER cossistant_user WITH PASSWORD 'your_secure_password';
+    
+    -- Grant privileges
+    GRANT ALL PRIVILEGES ON DATABASE cossistant TO cossistant_user;
+    
+    -- Connect to the database
+    \c cossistant
+    
+    -- Enable pgvector extension
+    CREATE EXTENSION IF NOT EXISTS vector;
+    ```
+  </Step>
+  
+  <Step title="Verify setup">
+    ```sql
+    -- Check pgvector is installed
+    SELECT * FROM pg_extension WHERE extname = 'vector';
+    
+    -- List databases
+    \l
+    ```
+  </Step>
+</Steps>
+
+## Database Migrations
+
+Cossistant uses Drizzle ORM for database schema management and migrations.
+
+### Migration Files
+
+Migrations are stored in `apps/api/drizzle/migrations/`:
+
+```
+apps/api/drizzle/migrations/
+├── 0000_burly_alex_power.sql      # Initial schema
+├── 0001_peaceful_toxin.sql
+├── 0002_bumpy_living_tribunal.sql
+├── ...
+└── meta/
+    └── _journal.json
+```
+
+### Run Migrations
+
+<Tabs>
+  <Tab title="Development">
+    ```bash
+    # Navigate to API directory
+    cd apps/api
+    
+    # Run migrations
+    bun run db:migrate
+    ```
+  </Tab>
+  
+  <Tab title="Docker">
+    ```bash
+    # Run migrations in Docker container
+    docker-compose exec api bun run db:migrate
+    ```
+  </Tab>
+  
+  <Tab title="Production">
+    ```bash
+    # Set environment variables
+    export DATABASE_HOST=your-db-host
+    export DATABASE_PORT=5432
+    export DATABASE_USERNAME=cossistant_user
+    export DATABASE_PASSWORD=your_secure_password
+    export DATABASE_NAME=cossistant
+    
+    # Run migrations
+    cd apps/api
+    bun run db:migrate
+    ```
+  </Tab>
+</Tabs>
+
+### Migration Script
+
+The migration script (`apps/api/scripts/migrate.ts`):
+
+```typescript
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { db } from "../src/db";
+
+const main = async () => {
+  try {
+    await migrate(db, {
+      migrationsFolder: `${__dirname}/../drizzle/migrations`,
+    });
+
+    console.log("Migration completed");
+    process.exit(0);
+  } catch (error) {
+    console.error("Error during migration:", error);
+    process.exit(1);
+  }
+};
+
+void main();
+```
+
+### Verify Migration
+
+Check that tables were created:
+
+```sql
+-- List all tables
+\dt
+
+-- Sample output:
+--  Schema |       Name        | Type  |  Owner
+-- --------+-------------------+-------+----------
+--  public | user              | table | postgres
+--  public | organization      | table | postgres
+--  public | website           | table | postgres
+--  public | conversation      | table | postgres
+--  public | message           | table | postgres
+--  public | visitor           | table | postgres
+--  public | ai_agent          | table | postgres
+--  public | api_key           | table | postgres
+--  ...
+
+-- Check specific table
+\d conversation
+```
+
+## Database Schema
+
+Cossistant's database schema includes:
+
+### Core Tables
+
+<AccordionGroup>
+  <Accordion title="User & Authentication">
+    - `user` - User accounts
+    - `account` - OAuth accounts
+    - `session` - User sessions
+    - `verification` - Email verification tokens
+  </Accordion>
+  
+  <Accordion title="Organizations">
+    - `organization` - Organizations/workspaces
+    - `member` - Organization members
+    - `invitation` - Organization invitations
+  </Accordion>
+  
+  <Accordion title="Websites & Visitors">
+    - `website` - Registered websites
+    - `visitor` - Website visitors
+    - `api_key` - API keys for websites
+  </Accordion>
+  
+  <Accordion title="Conversations & Messages">
+    - `conversation` - Support conversations
+    - `message` - Chat messages
+    - `ai_agent` - AI agent configurations
+  </Accordion>
+  
+  <Accordion title="Other">
+    - `waiting_list_entry` - Waitlist management
+  </Accordion>
+</AccordionGroup>
+
+### Key Features
+
+<CardGroup cols={2}>
+  <Card title="Soft Deletes" icon="trash">
+    Tables use `deleted_at` timestamp for soft deletion instead of hard deletes.
+  </Card>
+  
+  <Card title="Optimized Indexes" icon="magnifying-glass">
+    Composite indexes on frequently queried columns for performance.
+  </Card>
+  
+  <Card title="Foreign Keys" icon="link">
+    Cascade deletes maintain referential integrity across related tables.
+  </Card>
+  
+  <Card title="JSONB Fields" icon="brackets-curly">
+    Flexible metadata storage using PostgreSQL's JSONB type.
+  </Card>
+</CardGroup>
+
+## Drizzle Configuration
+
+Drizzle ORM configuration (`apps/api/drizzle.config.ts`):
+
+```typescript
+import type { Config } from "drizzle-kit";
+
+function getEnvVariable(name: string) {
+  const value = process.env[name];
+  
+  if (!value) {
+    console.error(`environment variable ${name} not found or empty`);
+  }
+  
+  return value || "";
+}
+
+export default {
+  schema: "./src/db/schema/*",
+  out: "./drizzle/migrations",
+  dialect: "postgresql",
+  dbCredentials: {
+    host: getEnvVariable("DATABASE_HOST"),
+    port: +getEnvVariable("DATABASE_PORT"),
+    user: getEnvVariable("DATABASE_USERNAME"),
+    password: getEnvVariable("DATABASE_PASSWORD") || "",
+    database: getEnvVariable("DATABASE_NAME"),
+  },
+  verbose: true,
+} satisfies Config;
+```
+
+## Drizzle Studio
+
+Explore your database with Drizzle Studio:
+
+```bash
+cd apps/api
+bun run db:studio
+```
+
+Open your browser to the URL shown (usually `https://local.drizzle.studio`).
+
+<Note>
+  Drizzle Studio provides a visual interface to browse tables, run queries, and inspect data.
+</Note>
+
+## Generate New Migrations
+
+When you modify the schema:
+
+<Steps>
+  <Step title="Update schema files">
+    Edit files in `apps/api/src/db/schema/`
+  </Step>
+  
+  <Step title="Generate migration">
+    ```bash
+    cd apps/api
+    bun run generate
+    ```
+    
+    This creates a new migration file in `drizzle/migrations/`
+  </Step>
+  
+  <Step title="Review migration">
+    Check the generated SQL in the new migration file
+  </Step>
+  
+  <Step title="Apply migration">
+    ```bash
+    bun run db:migrate
+    ```
+  </Step>
+</Steps>
+
+## Database Backup
+
+### Manual Backup
+
+<Tabs>
+  <Tab title="Using Docker">
+    ```bash
+    # Backup database
+    docker-compose exec -T postgres pg_dump -U postgres cossistant > backup.sql
+    
+    # Backup with compression
+    docker-compose exec -T postgres pg_dump -U postgres cossistant | gzip > backup.sql.gz
+    
+    # Include schema only
+    docker-compose exec -T postgres pg_dump -U postgres --schema-only cossistant > schema.sql
+    ```
+  </Tab>
+  
+  <Tab title="Local PostgreSQL">
+    ```bash
+    # Backup database
+    pg_dump -U postgres -d cossistant -F c -f backup.dump
+    
+    # Backup as SQL
+    pg_dump -U postgres -d cossistant > backup.sql
+    
+    # Backup specific table
+    pg_dump -U postgres -d cossistant -t conversation > conversations.sql
+    ```
+  </Tab>
+</Tabs>
+
+### Automated Backups
+
+Create a backup script (`scripts/backup-db.sh`):
+
+```bash
+#!/bin/bash
+
+BACKUP_DIR="/backups"
+DATESTAMP=$(date +"%Y%m%d_%H%M%S")
+BACKUP_FILE="$BACKUP_DIR/cossistant_$DATESTAMP.sql.gz"
+
+# Create backup directory if it doesn't exist
+mkdir -p $BACKUP_DIR
+
+# Create backup
+docker-compose exec -T postgres pg_dump -U postgres cossistant | gzip > $BACKUP_FILE
+
+# Remove backups older than 30 days
+find $BACKUP_DIR -name "cossistant_*.sql.gz" -mtime +30 -delete
+
+echo "Backup completed: $BACKUP_FILE"
+```
+
+Make it executable and add to cron:
+
+```bash
+chmod +x scripts/backup-db.sh
+
+# Add to crontab (daily at 2 AM)
+crontab -e
+0 2 * * * /path/to/scripts/backup-db.sh
+```
+
+## Database Restore
+
+<Warning>
+  Restoring a backup will overwrite all existing data. Backup your current database first!
+</Warning>
+
+<Tabs>
+  <Tab title="Using Docker">
+    ```bash
+    # Drop existing database (CAUTION!)
+    docker-compose exec postgres psql -U postgres -c "DROP DATABASE cossistant;"
+    
+    # Create fresh database
+    docker-compose exec postgres psql -U postgres -c "CREATE DATABASE cossistant;"
+    
+    # Restore from backup
+    docker-compose exec -T postgres psql -U postgres cossistant < backup.sql
+    
+    # Restore from compressed backup
+    gunzip -c backup.sql.gz | docker-compose exec -T postgres psql -U postgres cossistant
+    ```
+  </Tab>
+  
+  <Tab title="Local PostgreSQL">
+    ```bash
+    # Drop and recreate database
+    dropdb -U postgres cossistant
+    createdb -U postgres cossistant
+    
+    # Restore from dump
+    pg_restore -U postgres -d cossistant backup.dump
+    
+    # Restore from SQL
+    psql -U postgres -d cossistant < backup.sql
+    ```
+  </Tab>
+</Tabs>
+
+## Database Maintenance
+
+### Vacuum and Analyze
+
+Optimize database performance:
+
+```sql
+-- Vacuum all tables
+VACUUM ANALYZE;
+
+-- Vacuum specific table
+VACUUM ANALYZE conversation;
+
+-- Full vacuum (requires exclusive lock)
+VACUUM FULL;
+```
+
+### Update Statistics
+
+```sql
+-- Update statistics for query planner
+ANALYZE;
+
+-- Analyze specific table
+ANALYZE message;
+```
+
+### Reindex
+
+```sql
+-- Reindex database
+REINDEX DATABASE cossistant;
+
+-- Reindex specific table
+REINDEX TABLE conversation;
+```
+
+## Monitoring
+
+### Check Database Size
+
+```sql
+-- Database size
+SELECT pg_size_pretty(pg_database_size('cossistant'));
+
+-- Table sizes
+SELECT
+    schemaname,
+    tablename,
+    pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size
+FROM pg_tables
+WHERE schemaname = 'public'
+ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
+```
+
+### Active Connections
+
+```sql
+-- List active connections
+SELECT * FROM pg_stat_activity WHERE datname = 'cossistant';
+
+-- Count connections
+SELECT count(*) FROM pg_stat_activity WHERE datname = 'cossistant';
+```
+
+### Slow Queries
+
+```sql
+-- Enable query logging
+ALTER DATABASE cossistant SET log_min_duration_statement = 1000;
+
+-- View slow queries (check logs)
+-- tail -f /var/log/postgresql/postgresql-17-main.log
+```
+
+## Troubleshooting
+
+### Connection Refused
+
+<Steps>
+  <Step title="Check PostgreSQL is running">
+    ```bash
+    # Docker
+    docker-compose ps postgres
+    
+    # System service
+    sudo systemctl status postgresql
+    ```
+  </Step>
+  
+  <Step title="Verify connection details">
+    Check `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, and `DATABASE_NAME` in `.env`
+  </Step>
+  
+  <Step title="Test connection">
+    ```bash
+    psql -h $DATABASE_HOST -p $DATABASE_PORT -U $DATABASE_USERNAME -d $DATABASE_NAME
+    ```
+  </Step>
+  
+  <Step title="Check PostgreSQL logs">
+    ```bash
+    # Docker
+    docker-compose logs postgres
+    
+    # System
+    sudo journalctl -u postgresql
+    ```
+  </Step>
+</Steps>
+
+### Migration Failures
+
+If migrations fail:
+
+```bash
+# Check Drizzle migrations table
+psql -U postgres -d cossistant -c "SELECT * FROM drizzle_migrations;"
+
+# Manually run failed migration
+psql -U postgres -d cossistant < apps/api/drizzle/migrations/0001_failed_migration.sql
+
+# Try migration again
+bun run db:migrate
+```
+
+### pgvector Not Found
+
+```sql
+-- Check if pgvector is installed
+SELECT * FROM pg_available_extensions WHERE name = 'vector';
+
+-- If available but not enabled
+CREATE EXTENSION vector;
+
+-- If not available, reinstall pgvector
+```
+
+### Performance Issues
+
+<Steps>
+  <Step title="Check slow queries">
+    Enable `log_min_duration_statement` and review logs
+  </Step>
+  
+  <Step title="Analyze query plans">
+    ```sql
+    EXPLAIN ANALYZE SELECT * FROM conversation WHERE organization_id = 'org_xyz';
+    ```
+  </Step>
+  
+  <Step title="Check missing indexes">
+    Review query plans for sequential scans on large tables
+  </Step>
+  
+  <Step title="Update statistics">
+    ```sql
+    ANALYZE;
+    ```
+  </Step>
+  
+  <Step title="Increase resources">
+    Adjust PostgreSQL memory settings in `postgresql.conf` or Docker config
+  </Step>
+</Steps>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Regular Backups" icon="floppy-disk">
+    Automate daily backups and test restore procedures regularly.
+  </Card>
+  
+  <Card title="Monitor Performance" icon="chart-line">
+    Track query performance, connection counts, and database size.
+  </Card>
+  
+  <Card title="Use Connection Pooling" icon="water">
+    Implement connection pooling for production workloads (built into Drizzle).
+  </Card>
+  
+  <Card title="Vacuum Regularly" icon="broom">
+    Schedule regular VACUUM ANALYZE to maintain performance.
+  </Card>
+  
+  <Card title="Version Control Migrations" icon="code-branch">
+    Commit migration files to version control and review before applying.
+  </Card>
+  
+  <Card title="Separate Credentials" icon="key">
+    Use different credentials for application, migrations, and admin tasks.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Deployment Guide" icon="rocket" href="/self-hosting/docker-setup">
+    Deploy Cossistant to production
+  </Card>
+  
+  <Card title="Monitoring" icon="chart-mixed" href="/self-hosting/database-setup">
+    Set up monitoring and observability
+  </Card>
+</CardGroup>

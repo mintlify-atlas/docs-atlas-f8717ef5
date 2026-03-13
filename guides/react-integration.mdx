@@ -1,0 +1,457 @@
+---
+title: React Integration
+description: Complete guide to integrating Cossistant into your React application
+---
+
+This guide covers integrating the Cossistant support widget into React applications using the `@cossistant/react` package.
+
+## Installation
+
+<Steps>
+  <Step title="Install the package">
+    Install the React SDK using your preferred package manager:
+
+    <CodeGroup>
+      ```bash npm
+      npm install @cossistant/react
+      ```
+
+      ```bash pnpm
+      pnpm add @cossistant/react
+      ```
+
+      ```bash yarn
+      yarn add @cossistant/react
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Import required CSS">
+    Import the Cossistant styles in your main application file:
+
+    ```tsx App.tsx
+    import '@cossistant/react/support.css';
+    ```
+  </Step>
+
+  <Step title="Wrap your app with SupportProvider">
+    Add the `SupportProvider` at the root of your application:
+
+    ```tsx App.tsx
+    import { SupportProvider } from '@cossistant/react';
+    import '@cossistant/react/support.css';
+
+    function App() {
+      return (
+        <SupportProvider publicKey={process.env.REACT_APP_COSSISTANT_PUBLIC_KEY}>
+          {/* Your app components */}
+        </SupportProvider>
+      );
+    }
+
+    export default App;
+    ```
+  </Step>
+
+  <Step title="Add the Support widget">
+    Place the `<Support />` component anywhere in your component tree:
+
+    ```tsx HomePage.tsx
+    import { Support } from '@cossistant/react';
+
+    export default function HomePage() {
+      return (
+        <main>
+          <h1>Welcome to our app</h1>
+          {/* Support widget will appear as a floating button */}
+          <Support />
+        </main>
+      );
+    }
+    ```
+  </Step>
+</Steps>
+
+## Core Components
+
+### SupportProvider
+
+The `SupportProvider` manages the widget's state, WebSocket connections, and API interactions. It must wrap any component using Cossistant features.
+
+```tsx
+import { SupportProvider } from '@cossistant/react';
+
+function App() {
+  return (
+    <SupportProvider
+      publicKey="pk_your_public_key"
+      defaultOpen={false}
+      autoConnect={true}
+      size="normal" // or "larger"
+      onWsConnect={() => console.log('WebSocket connected')}
+      onWsDisconnect={() => console.log('WebSocket disconnected')}
+      onWsError={(error) => console.error('WebSocket error:', error)}
+    >
+      {/* Your app */}
+    </SupportProvider>
+  );
+}
+```
+
+#### Props
+
+- `publicKey` (string, required): Your Cossistant public API key
+- `defaultOpen` (boolean): Whether the widget starts open
+- `autoConnect` (boolean): Automatically connect WebSocket on mount (default: `true`)
+- `apiUrl` (string): Custom API endpoint (default: `https://api.cossistant.com/v1`)
+- `wsUrl` (string): Custom WebSocket endpoint (default: `wss://api.cossistant.com/ws`)
+- `size` ("normal" | "larger"): Widget size (default: `"normal"`)
+- `defaultMessages` (DefaultMessage[]): Welcome messages shown before conversation starts
+- `quickOptions` (string[]): Quick reply options for users
+- `onWsConnect` (() => void): WebSocket connection callback
+- `onWsDisconnect` (() => void): WebSocket disconnection callback
+- `onWsError` ((error: Error) => void): WebSocket error callback
+
+### Support Widget
+
+The main `<Support />` component renders a floating support button and chat interface.
+
+#### Basic Usage
+
+```tsx
+import { Support } from '@cossistant/react';
+
+<Support />
+```
+
+#### With Custom Positioning
+
+```tsx
+<Support
+  side="bottom"      // "top" | "bottom" | "left" | "right"
+  align="end"        // "start" | "center" | "end"
+  sideOffset={16}    // distance from trigger in pixels
+  avoidCollisions={true}
+  collisionPadding={8}
+/>
+```
+
+#### Controlled Mode
+
+```tsx
+import { useState } from 'react';
+import { Support } from '@cossistant/react';
+
+function MyComponent() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>
+        Open Support
+      </button>
+      <Support
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      />
+    </>
+  );
+}
+```
+
+#### With Custom Trigger
+
+```tsx
+<Support>
+  <Support.Trigger className="custom-button">
+    {({ isOpen, unreadCount }) => (
+      <>
+        {isOpen ? 'Close' : 'Help'}
+        {unreadCount > 0 && <span className="badge">{unreadCount}</span>}
+      </>
+    )}
+  </Support.Trigger>
+</Support>
+```
+
+## Essential Hooks
+
+### useSupport
+
+Access the core support context including visitor info, agents, and widget state.
+
+```tsx
+import { useSupport } from '@cossistant/react';
+
+function MyComponent() {
+  const {
+    visitor,
+    website,
+    unreadCount,
+    isOpen,
+    open,
+    close,
+    toggle,
+    availableHumanAgents,
+    availableAIAgents,
+    client,
+    isLoading,
+    error
+  } = useSupport();
+
+  return (
+    <div>
+      <p>Unread messages: {unreadCount}</p>
+      <button onClick={open}>Open Support</button>
+      {availableHumanAgents.length > 0 && (
+        <p>Agents available: {availableHumanAgents.length}</p>
+      )}
+    </div>
+  );
+}
+```
+
+### useVisitor
+
+Manage visitor identification and metadata.
+
+```tsx
+import { useVisitor } from '@cossistant/react';
+
+function UserProfile() {
+  const { visitor, identify, setVisitorMetadata } = useVisitor();
+
+  const handleLogin = async (user) => {
+    await identify({
+      externalId: user.id,
+      email: user.email,
+      name: user.name,
+      image: user.avatar
+    });
+
+    await setVisitorMetadata({
+      plan: user.subscription.plan,
+      signupDate: user.createdAt
+    });
+  };
+
+  return (
+    <div>
+      {visitor?.contact ? (
+        <p>Signed in as {visitor.contact.name}</p>
+      ) : (
+        <button onClick={() => handleLogin(currentUser)}>Sign In</button>
+      )}
+    </div>
+  );
+}
+```
+
+### useConversation
+
+Access and manage conversation data.
+
+```tsx
+import { useConversation } from '@cossistant/react';
+
+function ConversationDetails({ conversationId }) {
+  const {
+    conversation,
+    isLoading,
+    error,
+    refresh,
+    markAsResolved,
+    deleteConversation
+  } = useConversation(conversationId);
+
+  if (isLoading) return <div>Loading...</div>;
+  if (error) return <div>Error: {error.message}</div>;
+
+  return (
+    <div>
+      <h3>Conversation Status: {conversation.status}</h3>
+      <button onClick={markAsResolved}>Resolve</button>
+      <button onClick={deleteConversation}>Delete</button>
+      <button onClick={refresh}>Refresh</button>
+    </div>
+  );
+}
+```
+
+### useSendMessage
+
+Send messages programmatically.
+
+```tsx
+import { useSendMessage } from '@cossistant/react';
+
+function QuickActions() {
+  const { sendMessage, isSending } = useSendMessage();
+
+  const sendQuickMessage = async (message: string) => {
+    await sendMessage({
+      conversationId: 'conv_123',
+      content: message
+    });
+  };
+
+  return (
+    <div>
+      <button
+        onClick={() => sendQuickMessage('I need help with billing')}
+        disabled={isSending}
+      >
+        Ask about billing
+      </button>
+    </div>
+  );
+}
+```
+
+## Advanced Features
+
+### Custom Pages
+
+Add custom pages to the widget router:
+
+```tsx
+import { Support } from '@cossistant/react';
+import { useSupportNavigation } from '@cossistant/react';
+
+function FAQPage() {
+  const { goBack, navigate } = useSupportNavigation();
+
+  return (
+    <div className="p-4">
+      <button onClick={goBack}>← Back</button>
+      <h2>Frequently Asked Questions</h2>
+      <div className="space-y-4">
+        <div>
+          <h3>How do I reset my password?</h3>
+          <p>Click on the forgot password link...</p>
+        </div>
+      </div>
+      <button onClick={() => navigate('HOME')}>Back to Home</button>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <Support>
+      <Support.Page name="FAQ" component={FAQPage} />
+    </Support>
+  );
+}
+```
+
+### Event Handling
+
+```tsx
+import { Support } from '@cossistant/react';
+
+function App() {
+  return (
+    <Support
+      onConversationStart={(event) => {
+        console.log('Conversation started:', event.conversationId);
+        analytics.track('support_conversation_started');
+      }}
+      onConversationEnd={(event) => {
+        console.log('Conversation ended:', event.conversationId);
+        analytics.track('support_conversation_ended');
+      }}
+      onMessageSent={(event) => {
+        console.log('Message sent:', event.message.content);
+      }}
+      onMessageReceived={(event) => {
+        console.log('Message received:', event.message);
+        if (event.message.agentId) {
+          showNotification('New message from support');
+        }
+      }}
+      onError={(event) => {
+        console.error('Support error:', event.error);
+        errorReporting.captureException(event.error);
+      }}
+    />
+  );
+}
+```
+
+### Imperative API
+
+Control the widget programmatically using refs:
+
+```tsx
+import { useRef } from 'react';
+import { Support, type SupportHandle } from '@cossistant/react';
+
+function App() {
+  const supportRef = useRef<SupportHandle>(null);
+
+  const openSupportWithMessage = () => {
+    supportRef.current?.open();
+    supportRef.current?.startConversation('I need help with my order');
+  };
+
+  return (
+    <>
+      <button onClick={openSupportWithMessage}>
+        Get Order Help
+      </button>
+      <Support ref={supportRef} />
+    </>
+  );
+}
+```
+
+## Troubleshooting
+
+### Widget doesn't appear
+
+1. Verify the CSS import: `import '@cossistant/react/support.css'`
+2. Check that `publicKey` is set correctly
+3. Ensure `SupportProvider` wraps the `<Support />` component
+4. Check browser console for errors
+
+### TypeScript errors
+
+If you encounter type errors, ensure you have the latest type definitions:
+
+```bash
+npm install --save-dev @types/react @types/react-dom
+```
+
+### WebSocket connection fails
+
+Check that:
+- Your API key is valid
+- Network allows WebSocket connections
+- No firewall blocking `wss://api.cossistant.com/ws`
+
+### Missing environment variable
+
+If you see a configuration error about missing API key:
+
+```bash
+# Create .env file
+REACT_APP_COSSISTANT_PUBLIC_KEY=pk_your_key_here
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Next.js Integration" icon="react" href="/guides/nextjs-integration">
+    Learn about Next.js-specific patterns
+  </Card>
+  <Card title="Styling" icon="palette" href="/guides/styling-customization">
+    Customize the widget appearance
+  </Card>
+  <Card title="Authentication" icon="key" href="/guides/authentication">
+    Identify and track users
+  </Card>
+  <Card title="SDK Reference" icon="code" href="/sdk/components/support-window">
+    Full API documentation
+  </Card>
+</CardGroup>

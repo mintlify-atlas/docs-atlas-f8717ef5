@@ -1,0 +1,426 @@
+---
+title: Key Features
+description: Explore the powerful features that make Cossistant a flexible, developer-friendly chat support solution
+---
+
+Cossistant provides a comprehensive set of features designed for developers who need a customizable, AI-powered support widget. Built with modern web technologies and a code-first philosophy.
+
+## Core Features
+
+<CardGroup cols={2}>
+  <Card title="Embeddable Widget" icon="window">
+    Drop-in React component that seamlessly integrates into any React or Next.js application with minimal configuration.
+  </Card>
+  
+  <Card title="Real-Time Messaging" icon="bolt">
+    WebSocket-powered live chat with typing indicators, read receipts, and instant message delivery.
+  </Card>
+  
+  <Card title="AI-Powered Agents" icon="robot">
+    Built-in AI agent support with OpenRouter integration for intelligent, automated customer responses.
+  </Card>
+  
+  <Card title="Feedback System" icon="comment">
+    Dedicated feedback widget for collecting user input with customizable topics and forms.
+  </Card>
+  
+  <Card title="Visitor Tracking" icon="user">
+    Automatic visitor identification and metadata tracking with contact association.
+  </Card>
+  
+  <Card title="Self-Hosting" icon="server">
+    Complete control with Docker-based deployment and your own infrastructure.
+  </Card>
+</CardGroup>
+
+---
+
+## Embeddable Widget
+
+The Cossistant widget is designed to integrate seamlessly into your application with a simple provider-based architecture.
+
+### Basic Integration
+
+```tsx
+import { CossistantProvider, Support } from '@cossistant/react'
+import '@cossistant/react/styles.css'
+
+export default function App() {
+  return (
+    <CossistantProvider publicKey={process.env.NEXT_PUBLIC_COSSISTANT_API_KEY}>
+      <YourApp />
+      <Support />
+    </CossistantProvider>
+  )
+}
+```
+
+<Info>
+The `CossistantProvider` wraps your application and provides context to all Cossistant components, while the `Support` component renders the chat widget itself.
+</Info>
+
+### Headless Components
+
+For complete design control, use headless primitives to build your own UI:
+
+```tsx
+import * as Primitive from '@cossistant/react/primitives'
+
+function CustomSupport() {
+  return (
+    <Primitive.Root>
+      <Primitive.Trigger>
+        <CustomButton>Chat with us</CustomButton>
+      </Primitive.Trigger>
+      
+      <Primitive.Content>
+        <Primitive.Header />
+        <Primitive.MessageList />
+        <Primitive.Composer />
+      </Primitive.Content>
+    </Primitive.Root>
+  )
+}
+```
+
+---
+
+## Real-Time Messaging
+
+Cossistant uses WebSocket connections for real-time, bidirectional communication between visitors and support agents.
+
+### Key Capabilities
+
+- **Instant Message Delivery**: Messages appear in real-time without polling
+- **Typing Indicators**: See when agents or visitors are typing
+- **Read Receipts**: Track when messages have been seen
+- **Connection Management**: Automatic reconnection with exponential backoff
+- **Event-Driven Architecture**: React to real-time events with hooks
+
+### Using Real-Time Hooks
+
+```tsx
+import { useRealtime } from '@cossistant/react/realtime'
+
+function ChatComponent() {
+  useRealtime('conversation:message', (event) => {
+    console.log('New message received:', event.payload)
+  })
+  
+  useRealtime('conversation:typing', (event) => {
+    console.log('Someone is typing:', event.payload.participantId)
+  })
+  
+  return <div>Chat UI</div>
+}
+```
+
+<Note>
+Real-time connections are automatically established when the `CossistantProvider` mounts and cleaned up on unmount.
+</Note>
+
+---
+
+## AI-Powered Agents
+
+Cossistant includes a built-in AI pipeline that can automatically respond to customer messages using OpenAI-compatible models.
+
+### How It Works
+
+1. **Message Processing**: Incoming messages are analyzed for intent and context
+2. **AI Generation**: GPT-4 or other models generate contextual responses
+3. **Streaming Responses**: AI responses stream in real-time to the visitor
+4. **Human Handoff**: Agents can take over conversations at any time
+
+### AI Pipeline Architecture
+
+The AI system uses a multi-stage pipeline defined in `apps/api/src/ai-pipeline/`:
+
+```typescript
+// Example: AI agent configuration
+const aiConfig = {
+  model: 'openai/gpt-4-turbo',
+  systemPrompt: 'You are a helpful customer support agent...',
+  temperature: 0.7,
+  maxTokens: 500
+}
+```
+
+<Warning>
+AI responses are marked with special processing indicators in the timeline to distinguish them from human agent messages.
+</Warning>
+
+---
+
+## Feedback System
+
+Collect structured feedback from users with a dedicated feedback widget that complements the main support chat.
+
+### Feedback Widget
+
+```tsx
+import { Feedback } from '@cossistant/react/feedback'
+
+function App() {
+  return (
+    <Feedback 
+      topics={['Bug Report', 'Feature Request', 'General Feedback']}
+      defaultTopic="General Feedback"
+      commentPlaceholder="Tell us what you think..."
+      commentRequired={true}
+    />
+  )
+}
+```
+
+### Features
+
+- **Customizable Topics**: Define your own feedback categories
+- **Optional/Required Fields**: Control which fields users must fill out
+- **Conversation Linking**: Associate feedback with specific conversations
+- **Trigger Customization**: Use default button or provide your own trigger
+
+### Composable API
+
+```tsx
+import { Feedback } from '@cossistant/react/feedback'
+
+function CustomFeedback() {
+  return (
+    <Feedback.Root>
+      <Feedback.Trigger asChild>
+        <button className="custom-button">Give Feedback</button>
+      </Feedback.Trigger>
+      
+      <Feedback.Content 
+        topics={['Bug', 'Feature', 'Other']}
+        commentRequired
+      />
+    </Feedback.Root>
+  )
+}
+```
+
+---
+
+## Visitor Tracking
+
+Automatically track visitors and associate them with contacts for personalized support experiences.
+
+### Automatic Tracking
+
+Cossistant automatically creates a visitor session when the provider initializes. Each visitor receives a unique identifier stored in the browser.
+
+### Visitor Identification
+
+Identify visitors with known information to link them to contacts:
+
+```tsx
+import { IdentifySupportVisitor } from '@cossistant/react/identify-visitor'
+
+function AuthenticatedApp({ user }) {
+  return (
+    <CossistantProvider publicKey={apiKey}>
+      <IdentifySupportVisitor 
+        externalId={user.id}
+        email={user.email}
+        name={user.name}
+        image={user.avatar}
+        metadata={{
+          plan: user.subscription,
+          signupDate: user.createdAt,
+          customField: 'value'
+        }}
+      />
+      
+      <YourApp />
+    </CossistantProvider>
+  )
+}
+```
+
+<Tip>
+The `IdentifySupportVisitor` component uses smart diffing to only update changed fields, preventing unnecessary API calls.
+</Tip>
+
+### Visitor Metadata
+
+Attach custom metadata to visitors for context in support conversations:
+
+```typescript
+const metadata = {
+  accountType: 'enterprise',
+  lifetimeValue: 50000,
+  lastPurchase: '2026-03-01',
+  preferences: {
+    notifications: true,
+    theme: 'dark'
+  }
+}
+```
+
+Metadata is automatically hashed to detect changes and avoid redundant updates.
+
+---
+
+## Self-Hosting
+
+Cossistant is designed to be self-hosted, giving you complete control over your data and infrastructure.
+
+### Docker Deployment
+
+The project includes Docker configurations for all services:
+
+```yaml
+# docker-compose.yml excerpt
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    ports:
+      - "5432:5432"
+    
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+```
+
+### Deployment Options
+
+<CardGroup cols={2}>
+  <Card title="Docker Compose" icon="docker">
+    Simple local development and small-scale deployments
+  </Card>
+  
+  <Card title="Kubernetes" icon="ship">
+    Production-grade orchestration for high availability
+  </Card>
+  
+  <Card title="Cloud Providers" icon="cloud">
+    Deploy to AWS, GCP, Azure, or any cloud platform
+  </Card>
+  
+  <Card title="Bare Metal" icon="server">
+    Run directly on your own hardware
+  </Card>
+</CardGroup>
+
+### Required Services
+
+- **PostgreSQL with pgvector**: Main database with vector search support
+- **Redis**: Caching, session storage, and pub/sub
+- **Node.js Runtime**: For the API and worker services
+
+<Info>
+Check the [Self-Hosting Guide](/self-hosting/overview) for detailed deployment instructions.
+</Info>
+
+---
+
+## Additional Features
+
+### Sound Effects
+
+Built-in sound effects for new messages and typing:
+
+```tsx
+import { useSoundEffect } from '@cossistant/react/hooks'
+
+function Chat() {
+  const playSound = useSoundEffect('/notification.mp3')
+  
+  useEffect(() => {
+    playSound()
+  }, [newMessage])
+}
+```
+
+### File Uploads
+
+Support for file attachments in conversations:
+
+```tsx
+import { useFileUpload } from '@cossistant/react/hooks'
+
+function FileUploader() {
+  const { upload, progress, error } = useFileUpload()
+  
+  const handleFile = async (file: File) => {
+    const result = await upload(file)
+    console.log('Uploaded:', result.url)
+  }
+}
+```
+
+### Theme Support
+
+Automatic dark/light theme detection with manual override:
+
+```tsx
+<Support theme="dark" />
+<Support theme="light" />
+<Support /> {/* Auto-detect */}
+```
+
+### Internationalization
+
+Customizable text content for multi-language support:
+
+```tsx
+import type { SupportTextContentOverrides } from '@cossistant/react'
+
+const spanishText: SupportTextContentOverrides = {
+  composer: {
+    placeholder: 'Escribe un mensaje...'
+  },
+  header: {
+    title: 'Soporte'
+  }
+}
+
+<Support textContent={spanishText} />
+```
+
+---
+
+## Developer Experience
+
+### TypeScript-First
+
+Fully typed APIs with comprehensive type definitions:
+
+```typescript
+import type { 
+  PublicWebsiteResponse,
+  TimelineItem,
+  ConversationResponse 
+} from '@cossistant/types'
+```
+
+### Testing Support
+
+Built with testing in mind, including React Testing Library compatibility:
+
+```tsx
+import { render } from '@testing-library/react'
+import { Support } from '@cossistant/react'
+
+test('renders support widget', () => {
+  const { getByRole } = render(
+    <CossistantProvider publicKey="test-key">
+      <Support />
+    </CossistantProvider>
+  )
+  
+  expect(getByRole('button')).toBeInTheDocument()
+})
+```
+
+### Developer Tools
+
+Integrated debugging and development tools:
+
+- React Query DevTools integration
+- Zustand store inspection
+- WebSocket connection monitoring
+- Error boundary with detailed error displays

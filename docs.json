@@ -1,122 +1,162 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Cossistant",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#649cfc",
+    "light": "#649cfc",
+    "dark": "#649cfc"
   },
-  "favicon": "/favicon.svg",
+  "logo": {
+    "light": "https://media.brand.dev/919aa964-033a-476e-bc99-8c57b0577e38.svg",
+    "dark": "https://media.brand.dev/919aa964-033a-476e-bc99-8c57b0577e38.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/cossistantcom/cossistant"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/cossistantcom/cossistant",
+      "discord": "https://discord.gg/vQkPjgvzcc"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Overview",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "features",
+              "architecture"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Getting Started",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "getting-started/quickstart",
+              "getting-started/installation",
+              "getting-started/configuration"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "concepts/conversations",
+              "concepts/visitors",
+              "concepts/ai-agents",
+              "concepts/feedback-system",
+              "concepts/realtime"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Integration Guides",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "guides/react-integration",
+              "guides/nextjs-integration",
+              "guides/styling-customization",
+              "guides/authentication",
+              "guides/websocket-realtime"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/overview",
+              "self-hosting/docker-setup",
+              "self-hosting/environment-variables",
+              "self-hosting/database-setup"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "SDK Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "React SDK",
             "pages": [
-              "api-reference/introduction"
+              "sdk/react/overview",
+              "sdk/react/provider",
+              "sdk/react/support-widget",
+              "sdk/react/feedback-widget"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Hooks",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "sdk/hooks/use-conversation",
+              "sdk/hooks/use-conversations",
+              "sdk/hooks/use-send-message",
+              "sdk/hooks/use-visitor",
+              "sdk/hooks/use-realtime-support"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "sdk/components/support-window",
+              "sdk/components/conversation-timeline",
+              "sdk/components/message-composer",
+              "sdk/components/feedback-controls"
+            ]
+          },
+          {
+            "group": "Primitives",
+            "pages": [
+              "sdk/primitives/overview",
+              "sdk/primitives/button",
+              "sdk/primitives/trigger",
+              "sdk/primitives/timeline"
+            ]
+          },
+          {
+            "group": "Next.js SDK",
+            "pages": [
+              "sdk/nextjs/overview",
+              "sdk/nextjs/server-components",
+              "sdk/nextjs/api-routes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "REST API",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/rate-limits"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/endpoints/conversations",
+              "api/endpoints/messages",
+              "api/endpoints/visitors",
+              "api/endpoints/feedback",
+              "api/endpoints/websites",
+              "api/endpoints/knowledge"
+            ]
+          },
+          {
+            "group": "WebSocket",
+            "pages": [
+              "api/websocket/overview",
+              "api/websocket/events",
+              "api/websocket/connection"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

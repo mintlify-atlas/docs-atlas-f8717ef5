@@ -1,0 +1,291 @@
+---
+title: "SupportProvider"
+description: "Configure the global provider for Cossistant support functionality"
+icon: "plug"
+---
+
+# SupportProvider
+
+The `SupportProvider` component is the root provider that manages API connections, WebSocket state, and global configuration for the Cossistant support system.
+
+## Import
+
+```tsx
+import { SupportProvider } from "@cossistant/react";
+```
+
+## Basic Usage
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+
+export default function App() {
+  return (
+    <SupportProvider
+      publicKey={process.env.NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY}
+      apiUrl={process.env.NEXT_PUBLIC_COSSISTANT_API_URL}
+      wsUrl={process.env.NEXT_PUBLIC_COSSISTANT_WS_URL}
+    >
+      <YourApp />
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Props
+
+<ParamField path="publicKey" type="string" required>
+  Your website's public API key from the Cossistant dashboard
+</ParamField>
+
+<ParamField path="apiUrl" type="string" default="https://api.cossistant.com">
+  Base URL for the Cossistant API
+</ParamField>
+
+<ParamField path="wsUrl" type="string" default="wss://api.cossistant.com/ws">
+  WebSocket URL for real-time updates
+</ParamField>
+
+<ParamField path="autoConnect" type="boolean" default={true}>
+  Whether to automatically establish the WebSocket connection
+</ParamField>
+
+<ParamField path="defaultOpen" type="boolean" default={false}>
+  Whether the support widget should be open by default
+</ParamField>
+
+<ParamField path="size" type="'compact' | 'default' | 'large'" default="default">
+  Default size of the support widget
+</ParamField>
+
+<ParamField path="defaultMessages" type="TimelineItem[]">
+  Initial messages to display before the conversation starts
+</ParamField>
+
+<ParamField path="quickOptions" type="QuickOption[]">
+  Quick reply options to show in the composer
+</ParamField>
+
+<ParamField path="onWsConnect" type="() => void">
+  Callback when WebSocket connects successfully
+</ParamField>
+
+<ParamField path="onWsDisconnect" type="(event: CloseEvent) => void">
+  Callback when WebSocket disconnects
+</ParamField>
+
+<ParamField path="onWsError" type="(error: Event) => void">
+  Callback when WebSocket encounters an error
+</ParamField>
+
+<ParamField path="children" type="ReactNode" required>
+  Your application components
+</ParamField>
+
+## Configuration Examples
+
+### Basic Configuration
+
+```tsx
+<SupportProvider
+  publicKey="pk_live_..."
+  apiUrl="https://api.cossistant.com"
+  wsUrl="wss://api.cossistant.com/ws"
+>
+  <App />
+</SupportProvider>
+```
+
+### With Default Messages
+
+```tsx
+import type { TimelineItem } from "@cossistant/react";
+
+const defaultMessages: TimelineItem[] = [
+  {
+    id: "welcome",
+    type: "message",
+    sender: {
+      type: "ai_agent",
+      id: "ai_agent_1",
+      name: "Support Bot",
+    },
+    parts: [
+      {
+        type: "text",
+        text: "Hi! How can I help you today?",
+      },
+    ],
+    createdAt: new Date().toISOString(),
+  },
+];
+
+<SupportProvider
+  publicKey="pk_live_..."
+  defaultMessages={defaultMessages}
+>
+  <App />
+</SupportProvider>
+```
+
+### With Quick Reply Options
+
+```tsx
+const quickOptions = [
+  { id: "1", label: "Get pricing info", value: "I need pricing information" },
+  { id: "2", label: "Technical support", value: "I need technical help" },
+  { id: "3", label: "Billing question", value: "I have a billing question" },
+];
+
+<SupportProvider
+  publicKey="pk_live_..."
+  quickOptions={quickOptions}
+>
+  <App />
+</SupportProvider>
+```
+
+### With WebSocket Callbacks
+
+```tsx
+<SupportProvider
+  publicKey="pk_live_..."
+  onWsConnect={() => {
+    console.log("WebSocket connected");
+  }}
+  onWsDisconnect={(event) => {
+    console.log("WebSocket disconnected:", event.code, event.reason);
+  }}
+  onWsError={(error) => {
+    console.error("WebSocket error:", error);
+  }}
+>
+  <App />
+</SupportProvider>
+```
+
+### Self-Hosted Configuration
+
+```tsx
+<SupportProvider
+  publicKey="pk_live_..."
+  apiUrl="https://api.yourcompany.com"
+  wsUrl="wss://api.yourcompany.com/ws"
+>
+  <App />
+</SupportProvider>
+```
+
+### Widget Open by Default
+
+```tsx
+<SupportProvider
+  publicKey="pk_live_..."
+  defaultOpen={true}
+  size="large"
+>
+  <App />
+</SupportProvider>
+```
+
+## Context Access
+
+The provider exposes context through the `useSupport` hook:
+
+```tsx
+import { useSupport } from "@cossistant/react";
+
+function MyComponent() {
+  const {
+    isOpen,
+    open,
+    close,
+    toggle,
+    isConnected,
+    visitor,
+  } = useSupport();
+
+  return (
+    <button onClick={toggle}>
+      {isOpen ? "Close" : "Open"} Support
+    </button>
+  );
+}
+```
+
+## Environment Variables
+
+Configure environment variables for different environments:
+
+<Tabs>
+  <Tab title="Next.js">
+    ```bash .env.local
+    NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY=pk_live_...
+    NEXT_PUBLIC_COSSISTANT_API_URL=https://api.cossistant.com
+    NEXT_PUBLIC_COSSISTANT_WS_URL=wss://api.cossistant.com/ws
+    ```
+  </Tab>
+  <Tab title="Vite">
+    ```bash .env
+    VITE_COSSISTANT_PUBLIC_KEY=pk_live_...
+    VITE_COSSISTANT_API_URL=https://api.cossistant.com
+    VITE_COSSISTANT_WS_URL=wss://api.cossistant.com/ws
+    ```
+  </Tab>
+  <Tab title="Create React App">
+    ```bash .env
+    REACT_APP_COSSISTANT_PUBLIC_KEY=pk_live_...
+    REACT_APP_COSSISTANT_API_URL=https://api.cossistant.com
+    REACT_APP_COSSISTANT_WS_URL=wss://api.cossistant.com/ws
+    ```
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+<Tip>
+Place the `SupportProvider` as high as possible in your component tree, typically wrapping your root `<App />` component.
+</Tip>
+
+<Note>
+The `publicKey` is safe to expose in client-side code. Never use your private API key in the browser.
+</Note>
+
+<Warning>
+When self-hosting, ensure your `apiUrl` and `wsUrl` match your deployment URLs and include proper CORS configuration.
+</Warning>
+
+## TypeScript
+
+The provider is fully typed:
+
+```tsx
+import type { SupportProviderProps } from "@cossistant/react";
+
+const config: SupportProviderProps = {
+  publicKey: "pk_live_...",
+  apiUrl: "https://api.cossistant.com",
+  children: <App />,
+};
+
+<SupportProvider {...config} />
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Support Widget" icon="message" href="/sdk/react/support-widget">
+    Add the pre-built support widget
+  </Card>
+  <Card title="useSupport Hook" icon="hook" href="/sdk/hooks/use-conversation">
+    Access provider context in components
+  </Card>
+  <Card title="Configuration Guide" icon="gear" href="/getting-started/configuration">
+    Detailed configuration options
+  </Card>
+  <Card title="Real-Time Guide" icon="bolt" href="/guides/websocket-realtime">
+    WebSocket configuration and events
+  </Card>
+</CardGroup>

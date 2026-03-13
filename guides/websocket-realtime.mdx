@@ -1,0 +1,589 @@
+---
+title: WebSocket & Real-time Updates
+description: Implement real-time messaging, presence, typing indicators, and event handling with Cossistant WebSocket
+---
+
+Cossistant uses WebSocket connections for real-time features like live messaging, typing indicators, read receipts, and presence detection. This guide covers WebSocket setup, event handling, and reconnection strategies.
+
+## How It Works
+
+The `SupportProvider` automatically manages WebSocket connections:
+
+1. Establishes connection when visitor ID is available
+2. Authenticates using your public key and visitor/website IDs
+3. Subscribes to conversation events
+4. Automatically reconnects on disconnect
+5. Sends heartbeat pings to maintain connection
+
+## Basic Setup
+
+### Automatic Connection
+
+By default, WebSocket connects automatically:
+
+```tsx
+import { SupportProvider } from '@cossistant/react';
+
+function App() {
+  return (
+    <SupportProvider
+      publicKey={process.env.REACT_APP_COSSISTANT_PUBLIC_KEY}
+      autoConnect={true} // default
+    >
+      {/* Your app */}
+    </SupportProvider>
+  );
+}
+```
+
+### Manual Connection Control
+
+Disable auto-connect for manual control:
+
+```tsx
+import { SupportProvider, useWebSocket } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function App() {
+  return (
+    <SupportProvider autoConnect={false}>
+      <WebSocketController />
+      {/* Your app */}
+    </SupportProvider>
+  );
+}
+
+function WebSocketController() {
+  const { reconnect, isConnected } = useWebSocket();
+
+  const handleConnect = () => {
+    reconnect();
+  };
+
+  return (
+    <div>
+      <p>Status: {isConnected ? 'Connected' : 'Disconnected'}</p>
+      <button onClick={handleConnect}>Connect</button>
+    </div>
+  );
+}
+```
+
+## Connection Lifecycle
+
+### Connection Callbacks
+
+```tsx
+import { SupportProvider } from '@cossistant/react';
+
+function App() {
+  return (
+    <SupportProvider
+      publicKey="pk_your_key"
+      onWsConnect={() => {
+        console.log('WebSocket connected');
+        // Enable real-time features UI
+      }}
+      onWsDisconnect={() => {
+        console.log('WebSocket disconnected');
+        // Show offline indicator
+      }}
+      onWsError={(error) => {
+        console.error('WebSocket error:', error);
+        // Log to error monitoring service
+        Sentry.captureException(error);
+      }}
+    >
+      {/* Your app */}
+    </SupportProvider>
+  );
+}
+```
+
+### Using useWebSocket Hook
+
+Access WebSocket state and controls:
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+
+function ConnectionStatus() {
+  const {
+    isConnected,
+    isConnecting,
+    error,
+    connectionId,
+    reconnect,
+    visitorId,
+    websiteId,
+  } = useWebSocket();
+
+  return (
+    <div className="connection-status">
+      {isConnecting && <span>Connecting...</span>}
+      {isConnected && (
+        <>
+          <span className="status-indicator online" />
+          <span>Connected</span>
+          <small>ID: {connectionId}</small>
+        </>
+      )}
+      {error && (
+        <>
+          <span className="status-indicator offline" />
+          <span>Disconnected: {error.message}</span>
+          <button onClick={reconnect}>Retry</button>
+        </>
+      )}
+    </div>
+  );
+}
+```
+
+## Real-time Events
+
+### Event Types
+
+Cossistant emits various real-time events:
+
+- `message.created` - New message received
+- `message.updated` - Message edited or updated
+- `conversation.created` - New conversation started
+- `conversation.updated` - Conversation status changed
+- `conversation.resolved` - Conversation marked resolved
+- `typing.started` - Agent/visitor started typing
+- `typing.stopped` - Agent/visitor stopped typing
+- `seen.updated` - Message read receipt updated
+- `processing.progress` - AI processing progress
+- `processing.completed` - AI processing finished
+
+### Using useRealtime Hook
+
+```tsx
+import { useRealtime } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function RealtimeListener() {
+  useRealtime('message.created', (event) => {
+    console.log('New message:', event.payload.message);
+    
+    // Show notification
+    if (event.payload.message.agentId) {
+      new Notification('New message from support', {
+        body: event.payload.message.content,
+      });
+    }
+  });
+
+  useRealtime('conversation.resolved', (event) => {
+    console.log('Conversation resolved:', event.payload.conversationId);
+    // Update UI, show success message
+  });
+
+  return null;
+}
+```
+
+### Event Handler with Metadata
+
+```tsx
+import { useRealtime } from '@cossistant/react';
+
+function MessageHandler() {
+  useRealtime(
+    'message.created',
+    (event, meta) => {
+      console.log('Message:', event.payload.message);
+      console.log('Conversation ID:', meta.conversationId);
+      console.log('Received at:', meta.receivedAt);
+    }
+  );
+
+  return null;
+}
+```
+
+## Typing Indicators
+
+### Display Typing Status
+
+```tsx
+import { useConversationTyping } from '@cossistant/react';
+
+function TypingIndicator({ conversationId }: { conversationId: string }) {
+  const typingUsers = useConversationTyping(conversationId);
+
+  if (typingUsers.length === 0) return null;
+
+  const names = typingUsers.map(u => u.name || 'Agent').join(', ');
+
+  return (
+    <div className="typing-indicator">
+      <span className="dots">
+        <span />
+        <span />
+        <span />
+      </span>
+      <span>{names} {typingUsers.length === 1 ? 'is' : 'are'} typing...</span>
+    </div>
+  );
+}
+```
+
+### Send Typing Events
+
+Typing events are automatically sent when using the built-in message composer. For custom composers:
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+import { useState, useEffect } from 'react';
+
+function CustomComposer({ conversationId }: { conversationId: string }) {
+  const { send } = useWebSocket();
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (message.length > 0) {
+      // Send typing started
+      send({
+        type: 'visitor.typing',
+        payload: {
+          conversationId,
+          isTyping: true,
+        },
+      });
+    } else {
+      // Send typing stopped
+      send({
+        type: 'visitor.typing',
+        payload: {
+          conversationId,
+          isTyping: false,
+        },
+      });
+    }
+  }, [message, conversationId, send]);
+
+  return (
+    <textarea
+      value={message}
+      onChange={(e) => setMessage(e.target.value)}
+      placeholder="Type a message..."
+    />
+  );
+}
+```
+
+## Read Receipts
+
+### Display Read Status
+
+```tsx
+import { useConversationSeen } from '@cossistant/react';
+
+function MessageWithReceipt({ messageId, conversationId }) {
+  const seenBy = useConversationSeen(conversationId);
+
+  // Check if message was seen by an agent
+  const agentSeenEntry = Object.values(seenBy).find(
+    entry => entry.actorType === 'agent'
+  );
+
+  const messageSeen = agentSeenEntry &&
+    new Date(agentSeenEntry.lastSeenAt) >= new Date(messageCreatedAt);
+
+  return (
+    <div className="message">
+      <p>{messageContent}</p>
+      {messageSeen && (
+        <span className="read-receipt">✓✓ Read</span>
+      )}
+    </div>
+  );
+}
+```
+
+### Auto-Mark as Seen
+
+Automatically mark messages as seen when visible:
+
+```tsx
+import { useConversationAutoSeen } from '@cossistant/react';
+
+function ConversationView({ conversationId }: { conversationId: string }) {
+  // Automatically marks conversation as seen when component is visible
+  useConversationAutoSeen(conversationId);
+
+  return (
+    <div className="conversation">
+      {/* Messages */}
+    </div>
+  );
+}
+```
+
+## Processing Progress
+
+Show AI processing progress:
+
+```tsx
+import { useConversationProcessing } from '@cossistant/react';
+
+function AIProcessingIndicator({ conversationId }: { conversationId: string }) {
+  const processing = useConversationProcessing(conversationId);
+
+  if (!processing) return null;
+
+  return (
+    <div className="ai-processing">
+      <div className="progress-bar">
+        <div
+          className="progress"
+          style={{ width: `${processing.progress || 0}%` }}
+        />
+      </div>
+      <p>{processing.status || 'Processing...'}</p>
+    </div>
+  );
+}
+```
+
+## Custom Event Handling
+
+### Low-Level Event Subscription
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function CustomEventHandler() {
+  const { subscribe, lastEvent } = useWebSocket();
+
+  useEffect(() => {
+    const unsubscribe = subscribe((event) => {
+      console.log('Raw event:', event);
+
+      switch (event.type) {
+        case 'message.created':
+          handleNewMessage(event.payload);
+          break;
+        case 'conversation.updated':
+          handleConversationUpdate(event.payload);
+          break;
+      }
+    });
+
+    return unsubscribe;
+  }, [subscribe]);
+
+  return null;
+}
+```
+
+### Sending Custom Events
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+
+function CustomActions() {
+  const { send } = useWebSocket();
+
+  const sendCustomEvent = () => {
+    send({
+      type: 'custom.action',
+      payload: {
+        action: 'button_clicked',
+        data: { buttonId: 'checkout' },
+      },
+    });
+  };
+
+  return <button onClick={sendCustomEvent}>Send Event</button>;
+}
+```
+
+## Reconnection Strategies
+
+### Automatic Reconnection
+
+The SDK handles reconnection automatically with exponential backoff:
+
+- Initial retry: 1 second
+- Max retry interval: 30 seconds
+- Continues retrying while tab is active
+
+### Manual Reconnection
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+import { useEffect } from 'react';
+
+function ReconnectionHandler() {
+  const { isConnected, error, reconnect } = useWebSocket();
+
+  useEffect(() => {
+    if (error && !isConnected) {
+      // Wait 5 seconds then retry
+      const timer = setTimeout(() => {
+        console.log('Attempting manual reconnection...');
+        reconnect();
+      }, 5000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [error, isConnected, reconnect]);
+
+  return null;
+}
+```
+
+### Network Status Detection
+
+```tsx
+import { useWebSocket } from '@cossistant/react';
+import { useEffect, useState } from 'react';
+
+function NetworkAwareReconnection() {
+  const { isConnected, reconnect } = useWebSocket();
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const handleOnline = () => {
+      console.log('Network online, reconnecting...');
+      setIsOnline(true);
+      reconnect();
+    };
+
+    const handleOffline = () => {
+      console.log('Network offline');
+      setIsOnline(false);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [reconnect]);
+
+  if (!isOnline) {
+    return <div className="alert">No internet connection</div>;
+  }
+
+  if (!isConnected) {
+    return <div className="alert">Connecting to real-time updates...</div>;
+  }
+
+  return null;
+}
+```
+
+## Performance Optimization
+
+### Conditional Connection
+
+Only connect when needed:
+
+```tsx
+import { SupportProvider, useSupport } from '@cossistant/react';
+import { useState } from 'react';
+
+function App() {
+  const [autoConnect, setAutoConnect] = useState(false);
+
+  return (
+    <SupportProvider
+      publicKey="pk_your_key"
+      autoConnect={autoConnect}
+    >
+      <button onClick={() => setAutoConnect(true)}>
+        Enable Real-time Updates
+      </button>
+    </SupportProvider>
+  );
+}
+```
+
+### Event Throttling
+
+```tsx
+import { useRealtime } from '@cossistant/react';
+import { useCallback, useRef } from 'react';
+
+function ThrottledEventHandler() {
+  const lastCall = useRef(0);
+  const THROTTLE_MS = 1000;
+
+  const handleEvent = useCallback((event) => {
+    const now = Date.now();
+    if (now - lastCall.current < THROTTLE_MS) {
+      return; // Skip event
+    }
+    lastCall.current = now;
+
+    // Process event
+    console.log('Throttled event:', event);
+  }, []);
+
+  useRealtime('message.created', handleEvent);
+
+  return null;
+}
+```
+
+## Troubleshooting
+
+### Connection Fails
+
+1. **Check WebSocket URL:**
+   ```tsx
+   <SupportProvider wsUrl="wss://api.cossistant.com/ws" />
+   ```
+
+2. **Verify API key is valid**
+
+3. **Check browser console for errors**
+
+4. **Ensure no firewall/proxy blocking WebSocket**
+
+### Events Not Received
+
+1. **Verify connection is established:**
+   ```tsx
+   const { isConnected } = useWebSocket();
+   console.log('Connected:', isConnected);
+   ```
+
+2. **Check event type spelling**
+
+3. **Ensure you're subscribed to correct conversation**
+
+### High Memory Usage
+
+Unsubscribe from events when component unmounts:
+
+```tsx
+useEffect(() => {
+  const unsubscribe = subscribe(handler);
+  return unsubscribe; // Cleanup
+}, []);
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/guides/authentication">
+    Visitor identification and sessions
+  </Card>
+  <Card title="React Integration" icon="react" href="/guides/react-integration">
+    Core React patterns
+  </Card>
+  <Card title="Hooks Reference" icon="code" href="/sdk/hooks/use-conversation">
+    Full hooks API documentation
+  </Card>
+  <Card title="Styling" icon="palette" href="/guides/styling-customization">
+    Customize appearance
+  </Card>
+</CardGroup>

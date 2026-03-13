@@ -1,0 +1,625 @@
+---
+title: Configuration
+description: Complete reference for configuring the Cossistant support widget
+---
+
+This guide covers all configuration options for the `SupportProvider` and `Support` components, including environment variables, props, and runtime customization.
+
+## Environment variables
+
+The SDK automatically detects your API key from environment variables based on your framework:
+
+<CodeGroup>
+  ```bash Vite
+  VITE_COSSISTANT_API_KEY=pk_your_public_key_here
+  ```
+
+  ```bash Next.js
+  NEXT_PUBLIC_COSSISTANT_API_KEY=pk_your_public_key_here
+  ```
+
+  ```bash Create React App
+  REACT_APP_COSSISTANT_API_KEY=pk_your_public_key_here
+  ```
+
+  ```bash Other
+  COSSISTANT_API_KEY=pk_your_public_key_here
+  ```
+</CodeGroup>
+
+<Info>
+  Environment variables must be prefixed with your bundler's public variable prefix to be accessible in the browser.
+</Info>
+
+### Manual API key configuration
+
+If you prefer not to use environment variables, pass the `publicKey` prop directly:
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+
+export function App() {
+  return (
+    <SupportProvider publicKey="pk_your_public_key_here">
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+<Warning>
+  Never hardcode your API key in production code. Use environment variables or a secure secret management system.
+</Warning>
+
+## SupportProvider configuration
+
+The `SupportProvider` component wraps your application and provides support context to all child components.
+
+### Basic usage
+
+```tsx
+import { SupportProvider } from "@cossistant/react";
+
+export function App() {
+  return (
+    <SupportProvider
+      publicKey="pk_..."
+      apiUrl="https://api.cossistant.com/v1"
+      wsUrl="wss://api.cossistant.com/ws"
+      autoConnect={true}
+      defaultOpen={false}
+      size="normal"
+    >
+      <YourApp />
+    </SupportProvider>
+  );
+}
+```
+
+### Props reference
+
+<ParamField path="publicKey" type="string">
+  Your Cossistant public API key. Starts with `pk_`.
+  
+  If not provided, the SDK auto-detects from environment variables.
+</ParamField>
+
+<ParamField path="apiUrl" type="string" default="https://api.cossistant.com/v1">
+  The base URL for the Cossistant REST API.
+  
+  Override this for self-hosted instances or custom proxy servers.
+  
+  ```tsx
+  <SupportProvider apiUrl="https://api.yourcompany.com/v1">
+  ```
+</ParamField>
+
+<ParamField path="wsUrl" type="string" default="wss://api.cossistant.com/ws">
+  The WebSocket URL for real-time communication.
+  
+  Override this for self-hosted instances or custom WebSocket servers.
+  
+  ```tsx
+  <SupportProvider wsUrl="wss://ws.yourcompany.com">
+  ```
+</ParamField>
+
+<ParamField path="autoConnect" type="boolean" default={true}>
+  Whether to automatically connect to the WebSocket server on mount.
+  
+  Set to `false` to manually control the connection.
+  
+  ```tsx
+  <SupportProvider autoConnect={false}>
+  ```
+</ParamField>
+
+<ParamField path="defaultOpen" type="boolean" default={false}>
+  Whether the support widget should be open by default on mount.
+  
+  ```tsx
+  <SupportProvider defaultOpen={true}>
+  ```
+</ParamField>
+
+<ParamField path="size" type="'normal' | 'larger'" default="normal">
+  The size preset for the widget.
+  
+  - `normal`: Standard size (400px wide)
+  - `larger`: Larger size (500px wide)
+  
+  ```tsx
+  <SupportProvider size="larger">
+  ```
+</ParamField>
+
+<ParamField path="defaultMessages" type="DefaultMessage[]">
+  Array of default messages to display before a conversation starts.
+  
+  ```tsx
+  import { SupportProvider, SenderType } from "@cossistant/react";
+
+  <SupportProvider
+    defaultMessages={[
+      {
+        content: "Hi! How can I help you today?",
+        senderType: SenderType.TeamMember,
+      },
+      {
+        content: "I'm here to answer any questions.",
+        senderType: SenderType.AIAgent,
+      },
+    ]}
+  >
+  ```
+  
+  <Tip>
+    Use `SenderType.TeamMember` or `SenderType.AIAgent` to control the message sender.
+  </Tip>
+</ParamField>
+
+<ParamField path="quickOptions" type="string[]">
+  Array of quick reply options displayed to users.
+  
+  ```tsx
+  <SupportProvider
+    quickOptions={[
+      "I need help with my account",
+      "Billing question",
+      "Technical support",
+      "Talk to a human",
+    ]}
+  >
+  ```
+</ParamField>
+
+### WebSocket event callbacks
+
+Handle WebSocket connection events:
+
+<ParamField path="onWsConnect" type="() => void">
+  Called when the WebSocket connection is established.
+  
+  ```tsx
+  <SupportProvider
+    onWsConnect={() => {
+      console.log("Connected to support");
+    }}
+  >
+  ```
+</ParamField>
+
+<ParamField path="onWsDisconnect" type="() => void">
+  Called when the WebSocket connection is closed.
+  
+  ```tsx
+  <SupportProvider
+    onWsDisconnect={() => {
+      console.log("Disconnected from support");
+    }}
+  >
+  ```
+</ParamField>
+
+<ParamField path="onWsError" type="(error: Error) => void">
+  Called when a WebSocket error occurs.
+  
+  ```tsx
+  <SupportProvider
+    onWsError={(error) => {
+      console.error("WebSocket error:", error);
+    }}
+  >
+  ```
+</ParamField>
+
+### Example: Full configuration
+
+```tsx
+import { SupportProvider, Support, SenderType } from "@cossistant/react";
+
+export function App() {
+  return (
+    <SupportProvider
+      publicKey="pk_..."
+      apiUrl="https://api.cossistant.com/v1"
+      wsUrl="wss://api.cossistant.com/ws"
+      autoConnect={true}
+      defaultOpen={false}
+      size="normal"
+      defaultMessages={[
+        {
+          content: "Welcome! How can I help you today?",
+          senderType: SenderType.AIAgent,
+        },
+      ]}
+      quickOptions={[
+        "Account help",
+        "Billing question",
+        "Technical support",
+      ]}
+      onWsConnect={() => console.log("Connected")}
+      onWsDisconnect={() => console.log("Disconnected")}
+      onWsError={(err) => console.error("Error:", err)}
+    >
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Support component configuration
+
+The `Support` component renders the actual widget UI and accepts its own props for customization.
+
+### Basic usage
+
+```tsx
+import { Support } from "@cossistant/react";
+
+<Support
+  theme="light"
+  side="top"
+  align="end"
+  sideOffset={16}
+  defaultOpen={false}
+/>
+```
+
+### Props reference
+
+<ParamField path="theme" type="'light' | 'dark'">
+  Force a specific theme. If not provided, the widget auto-detects based on system preferences.
+  
+  ```tsx
+  <Support theme="dark" />
+  ```
+</ParamField>
+
+<ParamField path="side" type="'top' | 'right' | 'bottom' | 'left'" default="top">
+  Which side of the trigger to place the widget content.
+  
+  ```tsx
+  <Support side="bottom" />
+  ```
+</ParamField>
+
+<ParamField path="align" type="'start' | 'center' | 'end'" default="end">
+  Alignment of the widget content along the side axis.
+  
+  ```tsx
+  <Support side="top" align="end" />
+  ```
+</ParamField>
+
+<ParamField path="sideOffset" type="number" default={16}>
+  Distance in pixels between the trigger and the widget content.
+  
+  ```tsx
+  <Support sideOffset={24} />
+  ```
+</ParamField>
+
+<ParamField path="avoidCollisions" type="boolean" default={true}>
+  Whether the widget should reposition to avoid viewport edges.
+  
+  ```tsx
+  <Support avoidCollisions={false} />
+  ```
+</ParamField>
+
+<ParamField path="collisionPadding" type="number | { top?: number; right?: number; bottom?: number; left?: number }" default={8}>
+  Padding from viewport edges when avoiding collisions.
+  
+  ```tsx
+  <Support collisionPadding={16} />
+  // or
+  <Support collisionPadding={{ top: 20, bottom: 20 }} />
+  ```
+</ParamField>
+
+<ParamField path="defaultOpen" type="boolean" default={false}>
+  Whether the widget should be open by default (uncontrolled mode).
+  
+  ```tsx
+  <Support defaultOpen={true} />
+  ```
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes for the root wrapper.
+  
+  ```tsx
+  <Support className="my-custom-widget" />
+  ```
+</ParamField>
+
+<ParamField path="classNames" type="{ trigger?: string; content?: string }">
+  Granular className overrides for specific parts.
+  
+  ```tsx
+  <Support
+    classNames={{
+      trigger: "custom-trigger",
+      content: "custom-content",
+    }}
+  />
+  ```
+</ParamField>
+
+### Controlled mode
+
+Control the widget's open state externally:
+
+<ParamField path="open" type="boolean">
+  Controlled open state. When provided, the widget operates in controlled mode.
+  
+  Use with `onOpenChange` to manage state externally.
+</ParamField>
+
+<ParamField path="onOpenChange" type="(open: boolean) => void">
+  Callback fired when the open state should change.
+  
+  Use with the `open` prop for controlled mode.
+</ParamField>
+
+```tsx
+import { Support } from "@cossistant/react";
+import { useState } from "react";
+
+export function App() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>Open Support</button>
+      <Support open={isOpen} onOpenChange={setIsOpen} />
+    </>
+  );
+}
+```
+
+### Event callbacks
+
+Handle widget events:
+
+<ParamField path="onConversationStart" type="(event: ConversationStartEvent) => void">
+  Called when a new conversation is started.
+  
+  ```tsx
+  <Support
+    onConversationStart={(event) => {
+      console.log("New conversation:", event.conversationId);
+    }}
+  />
+  ```
+</ParamField>
+
+<ParamField path="onConversationEnd" type="(event: ConversationEndEvent) => void">
+  Called when a conversation ends (resolved, closed, etc.).
+  
+  ```tsx
+  <Support
+    onConversationEnd={(event) => {
+      console.log("Conversation ended:", event.conversationId);
+    }}
+  />
+  ```
+</ParamField>
+
+<ParamField path="onMessageSent" type="(event: MessageSentEvent) => void">
+  Called when the visitor sends a message.
+  
+  ```tsx
+  <Support
+    onMessageSent={(event) => {
+      console.log("Message sent:", event.content);
+    }}
+  />
+  ```
+</ParamField>
+
+<ParamField path="onMessageReceived" type="(event: MessageReceivedEvent) => void">
+  Called when a message is received from an agent.
+  
+  ```tsx
+  <Support
+    onMessageReceived={(event) => {
+      console.log("Message received:", event.content);
+    }}
+  />
+  ```
+</ParamField>
+
+<ParamField path="onError" type="(event: ErrorEvent) => void">
+  Called when an error occurs within the widget.
+  
+  ```tsx
+  <Support
+    onError={(event) => {
+      console.error("Widget error:", event.error);
+    }}
+  />
+  ```
+</ParamField>
+
+### Localization
+
+<ParamField path="locale" type="'en' | 'es' | 'fr' | string">
+  Locale string for widget translations.
+  
+  Built-in locales: `en`, `es`, `fr`
+  
+  ```tsx
+  <Support locale="es" />
+  ```
+</ParamField>
+
+<ParamField path="content" type="SupportTextContentOverrides">
+  Custom text content overrides for internationalization.
+  
+  ```tsx
+  <Support
+    content={{
+      sendMessage: "Enviar mensaje",
+      typeMessage: "Escribe un mensaje...",
+    }}
+  />
+  ```
+</ParamField>
+
+## Dynamic configuration
+
+You can update certain configuration options at runtime using helper components.
+
+### SupportConfig component
+
+Update default messages and quick options dynamically:
+
+```tsx
+import { SupportConfig, SenderType } from "@cossistant/react";
+
+export function Dashboard() {
+  return (
+    <>
+      <SupportConfig
+        defaultMessages={[
+          {
+            content: "Welcome to your dashboard!",
+            senderType: SenderType.TeamMember,
+          },
+        ]}
+        quickOptions={[
+          "How do I create a report?",
+          "Export data",
+          "Contact support",
+        ]}
+      />
+      {/* Your dashboard content */}
+    </>
+  );
+}
+```
+
+<Info>
+  `SupportConfig` must be rendered inside `SupportProvider`. It updates the configuration for the entire widget.
+</Info>
+
+### IdentifySupportVisitor component
+
+Identify visitors and attach metadata:
+
+```tsx
+import { IdentifySupportVisitor } from "@cossistant/react";
+
+export function AuthenticatedApp({ user }) {
+  return (
+    <>
+      <IdentifySupportVisitor
+        externalId={user.id}
+        email={user.email}
+        name={user.name}
+        image={user.avatar}
+        metadata={{
+          plan: user.subscription.plan,
+          role: user.role,
+          signupDate: user.createdAt,
+        }}
+      />
+      {/* Your app content */}
+    </>
+  );
+}
+```
+
+**Props:**
+
+<ParamField path="externalId" type="string">
+  Your internal user ID. Used to identify the visitor across sessions.
+</ParamField>
+
+<ParamField path="email" type="string">
+  The visitor's email address.
+</ParamField>
+
+<ParamField path="name" type="string">
+  The visitor's display name.
+</ParamField>
+
+<ParamField path="image" type="string">
+  URL to the visitor's avatar image.
+</ParamField>
+
+<ParamField path="metadata" type="Record<string, any>">
+  Custom metadata to attach to the visitor. Useful for context like subscription plan, user role, etc.
+</ParamField>
+
+<Warning>
+  Either `externalId` or `email` is required to identify a visitor.
+</Warning>
+
+## Using the useSupport hook
+
+Access and control the widget programmatically:
+
+```tsx
+import { useSupport } from "@cossistant/react";
+
+function MyComponent() {
+  const {
+    isOpen,
+    open,
+    close,
+    toggle,
+    unreadCount,
+    website,
+    visitor,
+    client,
+    isLoading,
+    error,
+  } = useSupport();
+
+  return (
+    <div>
+      <button onClick={open}>
+        Support {unreadCount > 0 && `(${unreadCount})`}
+      </button>
+      
+      {isLoading && <p>Loading support...</p>}
+      {error && <p>Error: {error.message}</p>}
+      
+      {visitor && <p>Hello, {visitor.name || "Guest"}!</p>}
+    </div>
+  );
+}
+```
+
+**Returned values:**
+
+- `isOpen`: Boolean indicating if the widget is currently open
+- `open()`: Function to open the widget
+- `close()`: Function to close the widget
+- `toggle()`: Function to toggle the widget open/closed
+- `unreadCount`: Number of unread messages
+- `website`: Website configuration object
+- `visitor`: Current visitor object with contact info
+- `client`: Cossistant API client instance
+- `isLoading`: Boolean indicating if initial data is loading
+- `error`: Error object if initialization failed
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Customization" icon="palette" href="/guides/styling-customization">
+    Learn how to customize colors, fonts, and styles
+  </Card>
+  <Card title="Hooks Reference" icon="code" href="/sdk/hooks/use-conversation">
+    Explore all available hooks and their usage
+  </Card>
+  <Card title="Components" icon="puzzle-piece" href="/sdk/components/support-window">
+    Build custom UIs with primitives and components
+  </Card>
+  <Card title="Events" icon="bell" href="/api/websocket/events">
+    Handle widget events and build integrations
+  </Card>
+</CardGroup>

@@ -1,0 +1,481 @@
+---
+title: Trigger
+description: Toggle button for opening and closing the support window with real-time state
+---
+
+The Trigger primitive is a specialized button that toggles the Cossistant support window. It provides render props exposing the window state, unread count, and typing indicators, making it easy to build custom trigger buttons that reflect real-time activity.
+
+## Import
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+import type { TriggerProps, TriggerRenderProps } from "@cossistant/react/primitives";
+```
+
+## Basic Usage
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function App() {
+  return (
+    <Trigger className="help-button">
+      Need Help?
+    </Trigger>
+  );
+}
+```
+
+## Props
+
+<ParamField path="children" type="ReactNode | (props: TriggerRenderProps) => ReactNode">
+  Static content or a render function that receives the trigger state. The render function receives `TriggerRenderProps` with the current window state, unread count, and typing status.
+</ParamField>
+
+<ParamField path="asChild" type="boolean" default="false">
+  When true, Trigger will render its child element directly, passing all props to it. Useful for integrating with custom button components or design systems.
+</ParamField>
+
+<ParamField path="className" type="string">
+  CSS class names to apply to the trigger button.
+</ParamField>
+
+### Native Button Attributes
+
+Trigger supports all standard button attributes (`onClick`, `disabled`, `aria-label`, etc.).
+
+## Render Props
+
+When using a render function as children, you receive:
+
+<ParamField path="isOpen" type="boolean">
+  Whether the support window is currently open.
+</ParamField>
+
+<ParamField path="unreadCount" type="number">
+  Number of unread messages in the conversation.
+</ParamField>
+
+<ParamField path="isTyping" type="boolean">
+  Whether a team member is currently typing a response.
+</ParamField>
+
+<ParamField path="toggle" type="() => void">
+  Function to manually toggle the window state (automatically called on click).
+</ParamField>
+
+## Examples
+
+### Static Content
+
+Simple trigger with static text:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function StaticTrigger() {
+  return (
+    <Trigger className="fixed bottom-4 right-4 bg-blue-500 text-white px-6 py-3 rounded-full shadow-lg hover:bg-blue-600">
+      💬 Chat with us
+    </Trigger>
+  );
+}
+```
+
+### With Render Props
+
+Dynamic trigger that shows unread count and typing status:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function DynamicTrigger() {
+  return (
+    <Trigger className="trigger-button">
+      {({ isOpen, unreadCount, isTyping }) => (
+        <>
+          {isOpen ? (
+            <span>× Close</span>
+          ) : (
+            <>
+              <span>💬 Help</span>
+              {unreadCount > 0 && (
+                <span className="badge">{unreadCount}</span>
+              )}
+            </>
+          )}
+          {isTyping && <span className="typing-dot">...</span>}
+        </>
+      )}
+    </Trigger>
+  );
+}
+```
+
+### Unread Badge
+
+Show a badge when there are unread messages:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function TriggerWithBadge() {
+  return (
+    <Trigger className="relative inline-flex items-center justify-center">
+      {({ unreadCount }) => (
+        <>
+          <button className="h-12 w-12 rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700">
+            💬
+          </button>
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </>
+      )}
+    </Trigger>
+  );
+}
+```
+
+### Typing Indicator
+
+Show when a team member is typing:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function TriggerWithTyping() {
+  return (
+    <Trigger>
+      {({ isTyping, isOpen }) => (
+        <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-full shadow-lg">
+          <div className="relative">
+            <div className="h-10 w-10 rounded-full bg-blue-500 flex items-center justify-center text-white">
+              💬
+            </div>
+            {isTyping && (
+              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-green-500 border-2 border-white" />
+            )}
+          </div>
+          <span className="font-medium">
+            {isTyping ? 'Agent is typing...' : isOpen ? 'Close' : 'Chat'}
+          </span>
+        </div>
+      )}
+    </Trigger>
+  );
+}
+```
+
+### Custom Icon Toggle
+
+Swap icons based on open state:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+import { MessageCircle, X } from 'lucide-react';
+
+function IconToggleTrigger() {
+  return (
+    <Trigger className="trigger-fab">
+      {({ isOpen }) => (
+        <div className="h-14 w-14 rounded-full bg-gradient-to-r from-purple-500 to-indigo-600 flex items-center justify-center text-white shadow-xl hover:shadow-2xl transition-all">
+          {isOpen ? (
+            <X className="h-6 w-6" />
+          ) : (
+            <MessageCircle className="h-6 w-6" />
+          )}
+        </div>
+      )}
+    </Trigger>
+  );
+}
+```
+
+### With asChild Pattern
+
+Integrate with your design system:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+import { Button } from './components/Button'; // Your custom button
+
+function CustomTrigger() {
+  return (
+    <Trigger asChild>
+      {({ isOpen, unreadCount }) => (
+        <Button variant="primary" size="lg">
+          {isOpen ? 'Close Support' : 'Get Help'}
+          {unreadCount > 0 && ` (${unreadCount})`}
+        </Button>
+      )}
+    </Trigger>
+  );
+}
+```
+
+### Animated Button
+
+Add animations based on state:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+import { motion } from 'framer-motion';
+
+function AnimatedTrigger() {
+  return (
+    <Trigger>
+      {({ isOpen, unreadCount }) => (
+        <motion.button
+          className="trigger-button"
+          animate={{
+            scale: isOpen ? 1.1 : 1,
+            rotate: isOpen ? 45 : 0,
+          }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+        >
+          <span className="icon">{isOpen ? '×' : '💬'}</span>
+          {unreadCount > 0 && (
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="badge"
+            >
+              {unreadCount}
+            </motion.span>
+          )}
+        </motion.button>
+      )}
+    </Trigger>
+  );
+}
+```
+
+## Styling Examples
+
+### Floating Action Button (FAB)
+
+```css
+.trigger-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1000;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.trigger-fab:hover {
+  transform: scale(1.1) translateY(-2px);
+}
+
+.trigger-fab:active {
+  transform: scale(0.95);
+}
+```
+
+### Bottom Bar Trigger
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function BottomBarTrigger() {
+  return (
+    <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4">
+      <Trigger className="w-full">
+        {({ unreadCount, isTyping }) => (
+          <button className="w-full bg-blue-500 text-white py-3 rounded-lg font-medium hover:bg-blue-600 transition-colors">
+            {isTyping ? (
+              'Agent is typing...'
+            ) : unreadCount > 0 ? (
+              `You have ${unreadCount} new message${unreadCount > 1 ? 's' : ''}`
+            ) : (
+              'Start a conversation'
+            )}
+          </button>
+        )}
+      </Trigger>
+    </div>
+  );
+}
+```
+
+### Inline Trigger
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function InlineTrigger() {
+  return (
+    <div className="prose">
+      <p>
+        Need help with your account?{' '}
+        <Trigger asChild>
+          <button className="text-blue-600 underline hover:text-blue-800">
+            Chat with support
+          </button>
+        </Trigger>
+      </p>
+    </div>
+  );
+}
+```
+
+## Accessibility
+
+Trigger automatically includes proper accessibility attributes:
+
+```tsx
+// Automatically applied:
+<button
+  type="button"
+  aria-haspopup="dialog"
+  aria-expanded={isOpen}
+  onClick={toggle}
+>
+  {children}
+</button>
+```
+
+**Best practices:**
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+function AccessibleTrigger() {
+  return (
+    <Trigger 
+      aria-label="Open support chat"
+      className="trigger-button"
+    >
+      {({ isOpen, unreadCount }) => (
+        <>
+          <span aria-hidden="true">💬</span>
+          <span className="sr-only">
+            {isOpen ? 'Close' : 'Open'} support chat
+            {unreadCount > 0 && `, ${unreadCount} unread messages`}
+          </span>
+        </>
+      )}
+    </Trigger>
+  );
+}
+```
+
+## Positioning
+
+The Trigger component handles positioning context automatically. When you click the trigger, the support window will position itself relative to the trigger element.
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+
+// Window will appear next to this trigger
+function PositionedTrigger() {
+  return (
+    <div className="header">
+      <nav>
+        <Trigger className="nav-help-button">
+          Help
+        </Trigger>
+      </nav>
+    </div>
+  );
+}
+```
+
+## TypeScript
+
+```tsx
+import type { TriggerProps, TriggerRenderProps } from '@cossistant/react/primitives';
+import { Trigger } from '@cossistant/react/primitives';
+
+interface CustomTriggerProps extends Omit<TriggerProps, 'children'> {
+  variant?: 'fab' | 'inline' | 'bar';
+  showBadge?: boolean;
+}
+
+function CustomTrigger({ 
+  variant = 'fab', 
+  showBadge = true,
+  ...props 
+}: CustomTriggerProps) {
+  return (
+    <Trigger {...props}>
+      {({ isOpen, unreadCount, isTyping }: TriggerRenderProps) => (
+        <div className={`trigger-${variant}`}>
+          {/* Custom implementation */}
+        </div>
+      )}
+    </Trigger>
+  );
+}
+```
+
+## Integration Example
+
+Complete example with multiple features:
+
+```tsx
+import { Trigger } from "@cossistant/react/primitives";
+import { MessageCircle, X } from 'lucide-react';
+
+function FeatureRichTrigger() {
+  return (
+    <Trigger className="fixed bottom-6 right-6 z-50">
+      {({ isOpen, unreadCount, isTyping }) => (
+        <div className="relative group">
+          {/* Main button */}
+          <button 
+            className="h-14 w-14 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center"
+            aria-label={isOpen ? 'Close support chat' : 'Open support chat'}
+          >
+            {isOpen ? (
+              <X className="h-6 w-6" />
+            ) : (
+              <MessageCircle className="h-6 w-6" />
+            )}
+          </button>
+
+          {/* Unread badge */}
+          {!isOpen && unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 h-6 w-6 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center animate-bounce">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+
+          {/* Typing indicator */}
+          {!isOpen && isTyping && (
+            <span className="absolute -top-1 -left-1 h-4 w-4 rounded-full bg-green-500 border-2 border-white animate-pulse" />
+          )}
+
+          {/* Tooltip */}
+          {!isOpen && (
+            <div className="absolute bottom-full right-0 mb-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+              <div className="bg-gray-900 text-white text-sm py-2 px-3 rounded whitespace-nowrap">
+                {isTyping ? 'Agent is typing...' : 'Need help? Chat with us'}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Trigger>
+  );
+}
+```
+
+## Related Components
+
+<CardGroup cols={2}>
+  <Card title="Button" icon="hand-pointer" href="/sdk/primitives/button">
+    Learn about the base button primitive
+  </Card>
+  <Card title="Window" icon="window" href="/sdk/components/support-window">
+    Configure the support window
+  </Card>
+  <Card title="Primitives Overview" icon="shapes" href="/sdk/primitives/overview">
+    Explore all primitive components
+  </Card>
+</CardGroup>

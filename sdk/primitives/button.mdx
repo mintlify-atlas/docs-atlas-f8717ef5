@@ -1,0 +1,349 @@
+---
+title: Button
+description: Enhanced button primitive with asChild composition support
+---
+
+The Button primitive is a thin wrapper around the native `<button>` element that adds support for the `asChild` pattern, allowing you to compose buttons with custom components while maintaining proper semantics and accessibility.
+
+## Import
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import type { ButtonProps } from "@cossistant/react/primitives";
+```
+
+## Basic Usage
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+
+function MyComponent() {
+  return (
+    <Button 
+      onClick={() => console.log('clicked')}
+      className="my-button"
+    >
+      Click me
+    </Button>
+  );
+}
+```
+
+## Props
+
+Button extends all native `<button>` HTML attributes plus:
+
+<ParamField path="asChild" type="boolean" default="false">
+  When true, Button will render its child element directly, passing all props to it. This allows you to use Button's behavior with custom components.
+</ParamField>
+
+<ParamField path="className" type="string">
+  CSS class names to apply to the button element.
+</ParamField>
+
+<ParamField path="children" type="ReactNode">
+  Button content or child element (when using asChild).
+</ParamField>
+
+### Native Button Attributes
+
+All standard button attributes are supported:
+
+- `type` - "button" | "submit" | "reset" (defaults to "button")
+- `disabled` - Disables the button
+- `onClick` - Click event handler
+- `onFocus` - Focus event handler
+- `onBlur` - Blur event handler
+- `aria-label` - Accessible label
+- `aria-describedby` - Reference to description element
+- And all other standard HTML button attributes
+
+## Examples
+
+### Standard Button
+
+Basic button with custom styling:
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+
+function SendButton() {
+  const handleSend = () => {
+    // Send message logic
+  };
+
+  return (
+    <Button
+      onClick={handleSend}
+      className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+      aria-label="Send message"
+    >
+      Send
+    </Button>
+  );
+}
+```
+
+### Using asChild
+
+Compose with custom components using the `asChild` pattern:
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import { IconButton } from "./IconButton";
+
+function CloseButton() {
+  return (
+    <Button asChild>
+      <IconButton icon="close" variant="ghost">
+        Close
+      </IconButton>
+    </Button>
+  );
+}
+```
+
+The `asChild` pattern is useful when:
+- Integrating with component libraries (Material-UI, Chakra UI, etc.)
+- Using your own design system components
+- Avoiding unnecessary wrapper elements
+
+### With Forwarded Refs
+
+Button properly forwards refs to the underlying element:
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import { useRef, useEffect } from "react";
+
+function AutoFocusButton() {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    buttonRef.current?.focus();
+  }, []);
+
+  return (
+    <Button ref={buttonRef} className="my-button">
+      Auto-focused
+    </Button>
+  );
+}
+```
+
+### Disabled State
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import { useState } from "react";
+
+function SubmitButton() {
+  const [isLoading, setIsLoading] = useState(false);
+
+  return (
+    <Button
+      onClick={() => setIsLoading(true)}
+      disabled={isLoading}
+      className="submit-button"
+    >
+      {isLoading ? 'Submitting...' : 'Submit'}
+    </Button>
+  );
+}
+```
+
+### Different Button Types
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+
+function FormButtons() {
+  return (
+    <form>
+      {/* Submit button (triggers form submission) */}
+      <Button type="submit" className="primary-btn">
+        Save
+      </Button>
+
+      {/* Reset button (clears form) */}
+      <Button type="reset" className="secondary-btn">
+        Clear
+      </Button>
+
+      {/* Regular button (default, doesn't submit) */}
+      <Button type="button" className="tertiary-btn">
+        Cancel
+      </Button>
+    </form>
+  );
+}
+```
+
+## Styling Examples
+
+### Tailwind CSS
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+
+function StyledButton() {
+  return (
+    <Button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+      Click me
+    </Button>
+  );
+}
+```
+
+### CSS Modules
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import styles from './Button.module.css';
+
+function StyledButton() {
+  return (
+    <Button className={styles.customButton}>
+      Click me
+    </Button>
+  );
+}
+```
+
+```css
+/* Button.module.css */
+.customButton {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: transform 0.2s;
+}
+
+.customButton:hover {
+  transform: scale(1.05);
+}
+
+.customButton:active {
+  transform: scale(0.95);
+}
+```
+
+### Styled Components
+
+```tsx
+import styled from 'styled-components';
+import { Button } from '@cossistant/react/primitives';
+
+const StyledButton = styled(Button)`
+  background: ${props => props.theme.colors.primary};
+  color: white;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-weight: 500;
+  
+  &:hover {
+    background: ${props => props.theme.colors.primaryDark};
+  }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+function MyComponent() {
+  return <StyledButton>Click me</StyledButton>;
+}
+```
+
+## Accessibility
+
+Button automatically includes proper accessibility features:
+
+```tsx
+<Button
+  aria-label="Close dialog"
+  aria-describedby="close-description"
+  onClick={handleClose}
+>
+  ×
+</Button>
+
+<div id="close-description" className="sr-only">
+  Closes the support dialog and returns to the main page
+</div>
+```
+
+**Built-in features:**
+- Sets `type="button"` by default (prevents accidental form submission)
+- Maintains proper focus states
+- Supports keyboard activation (Space and Enter keys)
+- Compatible with screen readers
+
+## Integration with Design Systems
+
+### Radix UI
+
+```tsx
+import { Button } from "@cossistant/react/primitives";
+import * as Dialog from '@radix-ui/react-dialog';
+
+function DialogExample() {
+  return (
+    <Dialog.Root>
+      <Button asChild>
+        <Dialog.Trigger>Open Dialog</Dialog.Trigger>
+      </Button>
+      {/* Dialog content */}
+    </Dialog.Root>
+  );
+}
+```
+
+### Material-UI
+
+```tsx
+import { Button as ButtonPrimitive } from "@cossistant/react/primitives";
+import { Button as MuiButton } from '@mui/material';
+
+function MuiIntegration() {
+  return (
+    <ButtonPrimitive asChild>
+      <MuiButton variant="contained" color="primary">
+        MUI Styled
+      </MuiButton>
+    </ButtonPrimitive>
+  );
+}
+```
+
+## TypeScript
+
+```tsx
+import type { ButtonProps } from '@cossistant/react/primitives';
+import { Button } from '@cossistant/react/primitives';
+
+interface CustomButtonProps extends ButtonProps {
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+}
+
+function CustomButton({ variant = 'primary', size = 'md', ...props }: CustomButtonProps) {
+  const className = `btn btn-${variant} btn-${size} ${props.className || ''}`;
+  
+  return <Button {...props} className={className} />;
+}
+```
+
+## Related Components
+
+<CardGroup cols={2}>
+  <Card title="Trigger" icon="toggle-on" href="/sdk/primitives/trigger">
+    Specialized button for toggling the support window
+  </Card>
+  <Card title="Primitives Overview" icon="shapes" href="/sdk/primitives/overview">
+    Learn about the headless UI approach
+  </Card>
+</CardGroup>

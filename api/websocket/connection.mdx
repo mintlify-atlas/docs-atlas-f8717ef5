@@ -1,0 +1,730 @@
+---
+title: Connection Management
+description: Authentication, heartbeats, reconnection, and error handling for WebSocket connections
+---
+
+## Authentication
+
+WebSocket authentication occurs during the connection upgrade phase. The server validates credentials before accepting the connection.
+
+### Authentication Flow
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Server
+    participant Redis
+    
+    Client->>Server: WebSocket Upgrade Request + Credentials
+    Server->>Server: Validate API Key/Session
+    alt Authentication Success
+        Server->>Client: 101 Switching Protocols
+        Server->>Client: CONNECTION_ESTABLISHED message
+        Server->>Redis: Register connection
+        Server->>Client: Begin sending events
+    else Authentication Failure
+        Server->>Client: Error message
+        Server->>Client: Close connection (1008/1011)
+    end
+```
+
+### API Key Authentication
+
+Authentication using public and private API keys.
+
+#### Request (Headers)
+
+```bash
+wscat -c wss://api.example.com/ws \
+  -H "Authorization: Bearer sk_live_abc123..." \
+  -H "X-Public-Key: pk_live_xyz789..." \
+  -H "X-Visitor-Id: visitor_12345"
+```
+
+#### Request (Query Parameters)
+
+For browser clients that cannot set custom headers:
+
+```javascript
+const params = new URLSearchParams({
+  token: 'sk_live_abc123...',
+  publicKey: 'pk_live_xyz789...',
+  visitorId: 'visitor_12345',
+  websiteId: 'website_abc'
+});
+
+const ws = new WebSocket(`wss://api.example.com/ws?${params}`);
+```
+
+<ParamField path="token" type="string" required>
+  Private API key (can be provided in Authorization header or as query param)
+</ParamField>
+
+<ParamField path="publicKey" type="string">
+  Public API key for additional validation
+</ParamField>
+
+<ParamField path="visitorId" type="string">
+  Visitor identifier for visitor connections
+</ParamField>
+
+<ParamField path="websiteId" type="string">
+  Website ID to override the API key's default website
+</ParamField>
+
+### Session Authentication
+
+Authentication using user session tokens (for dashboard users).
+
+```javascript
+const params = new URLSearchParams({
+  sessionToken: 'sess_abc123...',
+  websiteId: 'website_abc'
+});
+
+const ws = new WebSocket(`wss://api.example.com/ws?${params}`);
+```
+
+<ParamField path="sessionToken" type="string">
+  User session token (alternative to cookie-based auth)
+</ParamField>
+
+<ParamField path="sessionId" type="string">
+  Alias for sessionToken
+</ParamField>
+
+<ParamField path="session" type="string">
+  Alias for sessionToken
+</ParamField>
+
+<Note>
+Session authentication also works automatically via cookies when connecting from a browser with an active session.
+</Note>
+
+### Origin Validation
+
+The server validates the `Origin` header for API key authentication to prevent unauthorized cross-origin usage.
+
+**Checked Headers (in order):**
+1. `Origin`
+2. `Sec-WebSocket-Origin`
+3. `Referer` (fallback)
+
+Ensure your API key is configured to allow connections from your application's origin.
+
+### Authentication Errors
+
+If authentication fails, the server sends an error message and closes the connection:
+
+```json
+{
+  "error": "Authentication failed",
+  "message": "Invalid or expired credentials",
+  "code": 1008
+}
+```
+
+**Close Codes:**
+- `1008` - Policy Violation (authentication failed, forbidden)
+- `1011` - Internal Server Error (unexpected authentication error)
+
+## Connection Lifecycle
+
+### 1. Connection Establishment
+
+```javascript
+const ws = new WebSocket('wss://api.example.com/ws?token=YOUR_KEY');
+
+ws.addEventListener('open', (event) => {
+  console.log('WebSocket connection opened');
+});
+```
+
+### 2. Connection Confirmed
+
+Upon successful authentication, receive the `CONNECTION_ESTABLISHED` message:
+
+```javascript
+ws.addEventListener('message', (event) => {
+  const message = JSON.parse(event.data);
+  
+  if (message.type === 'CONNECTION_ESTABLISHED') {
+    console.log('Connection ID:', message.payload.connectionId);
+    console.log('User ID:', message.payload.userId);
+    console.log('Visitor ID:', message.payload.visitorId);
+  }
+});
+```
+
+### 3. Active Connection
+
+Once established, the connection is ready to send and receive events.
+
+```javascript
+// Send events
+ws.send(JSON.stringify({
+  type: 'conversationTyping',
+  payload: {
+    conversationId: 'conv_123',
+    isTyping: true
+  }
+}));
+
+// Receive events
+ws.addEventListener('message', (event) => {
+  const message = JSON.parse(event.data);
+  console.log('Received event:', message.type);
+});
+```
+
+### 4. Connection Close
+
+```javascript
+ws.addEventListener('close', (event) => {
+  console.log('Connection closed:', event.code, event.reason);
+});
+
+// Manually close
+ws.close(1000, 'Client closing connection');
+```
+
+## Heartbeat / Keep-Alive
+
+Implement heartbeat messages to keep the connection alive and detect disconnections.
+
+### Ping/Pong
+
+Send periodic ping messages to verify connection health:
+
+```javascript
+const HEARTBEAT_INTERVAL = 30000; // 30 seconds
+let heartbeatTimer;
+
+function startHeartbeat() {
+  heartbeatTimer = setInterval(() => {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send('ping');
+    }
+  }, HEARTBEAT_INTERVAL);
+}
+
+ws.addEventListener('message', (event) => {
+  if (event.data === 'pong') {
+    console.log('Heartbeat acknowledged');
+    return;
+  }
+  
+  // Handle other messages
+});
+
+ws.addEventListener('close', () => {
+  clearInterval(heartbeatTimer);
+});
+
+startHeartbeat();
+```
+
+### Presence Ping
+
+For presence updates, use the `presence:ping` message:
+
+```javascript
+function sendPresencePing() {
+  ws.send('presence:ping');
+}
+
+ws.addEventListener('message', (event) => {
+  if (event.data === 'pong') {
+    console.log('Presence updated');
+  }
+});
+```
+
+The server automatically updates user/visitor presence timestamps when receiving `presence:ping`.
+
+## Reconnection
+
+Implement automatic reconnection with exponential backoff:
+
+```javascript
+class ReconnectingWebSocket {
+  constructor(url, options = {}) {
+    this.url = url;
+    this.reconnectDelay = options.reconnectDelay || 1000;
+    this.maxReconnectDelay = options.maxReconnectDelay || 30000;
+    this.reconnectDecay = options.reconnectDecay || 1.5;
+    this.currentReconnectDelay = this.reconnectDelay;
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = options.maxReconnectAttempts || Infinity;
+    
+    this.connect();
+  }
+  
+  connect() {
+    this.ws = new WebSocket(this.url);
+    
+    this.ws.addEventListener('open', (event) => {
+      console.log('Connected');
+      this.currentReconnectDelay = this.reconnectDelay;
+      this.reconnectAttempts = 0;
+      this.onopen?.(event);
+    });
+    
+    this.ws.addEventListener('message', (event) => {
+      this.onmessage?.(event);
+    });
+    
+    this.ws.addEventListener('error', (event) => {
+      console.error('WebSocket error:', event);
+      this.onerror?.(event);
+    });
+    
+    this.ws.addEventListener('close', (event) => {
+      console.log('Connection closed:', event.code, event.reason);
+      this.onclose?.(event);
+      this.attemptReconnect(event);
+    });
+  }
+  
+  attemptReconnect(closeEvent) {
+    // Don't reconnect if closed normally
+    if (closeEvent.code === 1000) {
+      return;
+    }
+    
+    // Don't reconnect if authentication failed
+    if (closeEvent.code === 1008) {
+      console.error('Authentication failed - not reconnecting');
+      return;
+    }
+    
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.error('Max reconnection attempts reached');
+      return;
+    }
+    
+    this.reconnectAttempts++;
+    console.log(
+      `Reconnecting in ${this.currentReconnectDelay}ms (attempt ${this.reconnectAttempts})...`
+    );
+    
+    setTimeout(() => {
+      this.connect();
+    }, this.currentReconnectDelay);
+    
+    // Exponential backoff
+    this.currentReconnectDelay = Math.min(
+      this.currentReconnectDelay * this.reconnectDecay,
+      this.maxReconnectDelay
+    );
+  }
+  
+  send(data) {
+    if (this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(data);
+    } else {
+      console.error('WebSocket is not open');
+    }
+  }
+  
+  close() {
+    this.reconnectAttempts = this.maxReconnectAttempts; // Prevent reconnection
+    this.ws.close(1000, 'Client closed connection');
+  }
+}
+
+// Usage
+const ws = new ReconnectingWebSocket('wss://api.example.com/ws?token=KEY', {
+  reconnectDelay: 1000,
+  maxReconnectDelay: 30000,
+  reconnectDecay: 1.5
+});
+
+ws.onopen = () => console.log('Connected!');
+ws.onmessage = (event) => console.log('Message:', event.data);
+ws.onerror = (error) => console.error('Error:', error);
+ws.onclose = (event) => console.log('Closed:', event.code);
+```
+
+### Reconnection Strategy
+
+**Recommended approach:**
+
+1. **Initial delay**: 1 second
+2. **Exponential backoff**: Multiply delay by 1.5 on each attempt
+3. **Maximum delay**: 30 seconds
+4. **Maximum attempts**: Unlimited (or until user intervention)
+
+**Don't reconnect when:**
+- Close code is `1000` (normal closure)
+- Close code is `1008` (authentication failed)
+- User explicitly closed the connection
+
+## Error Handling
+
+### Connection Errors
+
+Handle connection-level errors:
+
+```javascript
+ws.addEventListener('error', (event) => {
+  console.error('WebSocket error:', event);
+  // The connection will typically close after an error
+});
+
+ws.addEventListener('close', (event) => {
+  switch (event.code) {
+    case 1000:
+      console.log('Normal closure');
+      break;
+    case 1008:
+      console.error('Policy violation (auth failed)');
+      break;
+    case 1011:
+      console.error('Server error');
+      break;
+    default:
+      console.log('Connection closed:', event.code, event.reason);
+  }
+});
+```
+
+### Message Errors
+
+Handle errors in individual messages:
+
+```javascript
+ws.addEventListener('message', (event) => {
+  try {
+    const message = JSON.parse(event.data);
+    
+    // Check for error messages
+    if (message.error) {
+      console.error('Server error:', message.error, message.message);
+      return;
+    }
+    
+    // Process normal messages
+    handleMessage(message);
+  } catch (error) {
+    console.error('Failed to parse message:', error);
+  }
+});
+```
+
+### Error Response Format
+
+Error messages from the server follow this format:
+
+```json
+{
+  "error": "Error type",
+  "message": "Human-readable error message",
+  "code": 1008
+}
+```
+
+**Common Errors:**
+
+| Error | Message | Code | Action |
+|-------|---------|------|--------|
+| Authentication failed | Invalid or expired credentials | 1008 | Don't reconnect, refresh credentials |
+| Connection not authenticated | Please reconnect with valid authentication | N/A | Reconnect with valid credentials |
+| Invalid event type | Event type "X" cannot be sent by clients | N/A | Fix client code |
+| Unauthorized | You can only send typing events for your own conversations | N/A | Check authorization logic |
+| Invalid message format | JSON parse error | N/A | Fix message format |
+
+## Client Authorization
+
+Clients can only send certain event types:
+
+### Allowed Client Events
+
+- `conversationTyping`
+- `conversationSeen`
+
+### Authorization Rules
+
+#### Typing Events
+
+**Visitors:**
+- Can only send typing events for conversations they own
+- Server validates conversation ownership
+
+**Users:**
+- Can send typing events for any conversation on their website
+- No additional validation needed
+
+```javascript
+// Visitor sending typing event
+ws.send(JSON.stringify({
+  type: 'conversationTyping',
+  payload: {
+    conversationId: 'conv_123',  // Must own this conversation
+    isTyping: true
+  }
+}));
+```
+
+#### Seen Events
+
+**Visitors:**
+- Can only mark their own conversations as seen
+- Server validates conversation ownership
+
+**Users:**
+- Can mark any conversation on their website as seen
+
+```javascript
+// Mark conversation as seen
+ws.send(JSON.stringify({
+  type: 'conversationSeen',
+  payload: {
+    conversationId: 'conv_123'
+  }
+}));
+```
+
+### Server Enrichment
+
+The server automatically enriches client events with:
+- `organizationId`
+- `websiteId`
+- `userId` / `visitorId`
+- `actorType` and `actorId` (for seen events)
+- Timestamp fields
+
+Clients should **not** include these fields - they will be overwritten.
+
+## Connection Registry
+
+The server maintains a connection registry for efficient event routing:
+
+### Connection Metadata
+
+Each connection is tracked with:
+- `connectionId` - Unique identifier
+- `websiteId` - Associated website
+- `organizationId` - Associated organization
+- `userId` - Dashboard user (if applicable)
+- `visitorId` - Visitor (if applicable)
+
+### Event Routing
+
+Events are routed based on connection metadata:
+
+**By Connection ID:**
+```
+Specific connection receives the event
+```
+
+**By Visitor ID:**
+```
+All connections for that visitor receive the event
+```
+
+**By Website ID:**
+```
+All dashboard user connections for that website receive the event
+(visitor connections are not included in website broadcasts)
+```
+
+### Multi-Server Support
+
+The system uses Redis Streams for multi-server WebSocket support:
+
+1. Events are published to Redis Stream
+2. All API server instances consume the stream
+3. Each instance dispatches to its local connections
+4. Ensures events reach all connected clients across servers
+
+## Best Practices
+
+### Connection Management
+
+<Check>
+**Do:**
+- Implement automatic reconnection with exponential backoff
+- Send periodic heartbeat messages (every 30 seconds)
+- Handle authentication errors gracefully
+- Clean up event listeners on disconnect
+- Use connection state checks before sending
+</Check>
+
+<Warning>
+**Don't:**
+- Reconnect immediately after authentication failure
+- Send messages before receiving CONNECTION_ESTABLISHED
+- Create multiple concurrent connections with same credentials
+- Ignore close codes - they contain important information
+</Warning>
+
+### Performance
+
+<Check>
+**Do:**
+- Parse messages once and cache the result
+- Debounce rapid-fire events (like typing)
+- Use event delegation for handling messages
+- Close connections when no longer needed
+</Check>
+
+<Warning>
+**Don't:**
+- Send typing events on every keystroke
+- Re-parse the same message multiple times
+- Keep connections open for inactive users
+- Send large payloads (use pagination for large data)
+</Warning>
+
+### Security
+
+<Check>
+**Do:**
+- Use WSS (WebSocket Secure) in production
+- Store API keys securely (environment variables, secrets manager)
+- Validate all incoming event data
+- Handle errors without exposing sensitive information
+</Check>
+
+<Warning>
+**Don't:**
+- Hardcode API keys in client-side code
+- Trust client-provided user/visitor IDs (server validates)
+- Log sensitive data (tokens, personal information)
+- Use plain WS (unencrypted) in production
+</Warning>
+
+## Monitoring
+
+### Connection Health
+
+Monitor connection health with these metrics:
+
+```javascript
+class WebSocketMonitor {
+  constructor(ws) {
+    this.ws = ws;
+    this.metrics = {
+      messagesReceived: 0,
+      messagesSent: 0,
+      errors: 0,
+      reconnections: 0,
+      lastMessageAt: null,
+      connectedAt: null,
+      disconnectedAt: null
+    };
+    
+    this.setupMonitoring();
+  }
+  
+  setupMonitoring() {
+    this.ws.addEventListener('open', () => {
+      this.metrics.connectedAt = Date.now();
+    });
+    
+    this.ws.addEventListener('message', () => {
+      this.metrics.messagesReceived++;
+      this.metrics.lastMessageAt = Date.now();
+    });
+    
+    this.ws.addEventListener('error', () => {
+      this.metrics.errors++;
+    });
+    
+    this.ws.addEventListener('close', () => {
+      this.metrics.disconnectedAt = Date.now();
+    });
+  }
+  
+  getStats() {
+    return {
+      ...this.metrics,
+      uptime: this.metrics.connectedAt 
+        ? Date.now() - this.metrics.connectedAt 
+        : 0,
+      timeSinceLastMessage: this.metrics.lastMessageAt
+        ? Date.now() - this.metrics.lastMessageAt
+        : null
+    };
+  }
+}
+
+const monitor = new WebSocketMonitor(ws);
+setInterval(() => {
+  console.log('WebSocket stats:', monitor.getStats());
+}, 60000); // Log every minute
+```
+
+## Troubleshooting
+
+### Connection Won't Establish
+
+**Symptoms:** Connection closes immediately after opening
+
+**Possible causes:**
+1. Invalid credentials
+2. Origin not allowed for API key
+3. Missing required parameters (userId or visitorId)
+
+**Solutions:**
+- Check API key validity
+- Verify origin header matches API key configuration
+- Ensure either userId or visitorId is provided
+- Check server logs for specific error messages
+
+### Connection Drops Frequently
+
+**Symptoms:** Connection closes unexpectedly
+
+**Possible causes:**
+1. No heartbeat messages
+2. Network instability
+3. Server-side timeouts
+
+**Solutions:**
+- Implement heartbeat with 30s interval
+- Add reconnection logic
+- Check network stability
+- Monitor connection duration
+
+### Events Not Received
+
+**Symptoms:** Some events are not received
+
+**Possible causes:**
+1. Wrong websiteId/organizationId
+2. Visibility filtering (private items)
+3. Audience filtering (dashboard-only events)
+
+**Solutions:**
+- Verify connection metadata in CONNECTION_ESTABLISHED
+- Check event visibility settings
+- Review event routing rules for event type
+- Confirm you're using correct connection type (user vs visitor)
+
+### Can't Send Events
+
+**Symptoms:** Sent events are rejected
+
+**Possible causes:**
+1. Event type not allowed for clients
+2. Authorization failure
+3. Invalid payload format
+
+**Solutions:**
+- Only send `conversationTyping` and `conversationSeen` events
+- Verify conversation ownership
+- Validate payload against schema
+- Check server error messages
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Events Reference" icon="bolt" href="/api/websocket/events">
+    Explore all available WebSocket events
+  </Card>
+  <Card title="Overview" icon="book" href="/api/websocket/overview">
+    Back to WebSocket overview
+  </Card>
+</CardGroup>

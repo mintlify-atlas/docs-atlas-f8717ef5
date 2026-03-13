@@ -1,0 +1,414 @@
+---
+title: 'Feedback'
+description: 'Collect and manage visitor feedback'
+icon: 'star'
+---
+
+## Overview
+
+The Feedback API allows you to collect structured feedback from visitors with ratings, topics, and comments. Feedback can be associated with conversations or submitted standalone.
+
+## Submit Feedback
+
+<ParamField path="POST /feedback" type="endpoint">
+  Submit feedback with a rating, optional topic, and optional comment.
+</ParamField>
+
+### Request Body
+
+<ParamField body="rating" type="number" required>
+  Rating from 1 to 5 stars
+</ParamField>
+
+<ParamField body="topic" type="string" optional>
+  Feedback topic or category (e.g., "product", "support", "feature_request")
+</ParamField>
+
+<ParamField body="comment" type="string" optional>
+  Free-form feedback comment
+</ParamField>
+
+<ParamField body="conversationId" type="string" optional>
+  Link feedback to a specific conversation
+</ParamField>
+
+<ParamField body="visitorId" type="string" optional>
+  The visitor submitting feedback. Can also be passed via `X-Visitor-Id` header. Required when using public API key.
+</ParamField>
+
+<ParamField body="contactId" type="string" optional>
+  Contact ID (if known). Usually auto-resolved from visitorId.
+</ParamField>
+
+<ParamField body="trigger" type="string" optional>
+  What triggered the feedback request (e.g., "conversation_resolved", "widget_prompt", "email_survey")
+</ParamField>
+
+<ParamField body="source" type="string" default="widget">
+  Where the feedback came from: "widget", "email", "api"
+</ParamField>
+
+### Response
+
+<ResponseField name="feedback" type="object">
+  The created feedback object
+
+  <ResponseField name="id" type="string">
+    Feedback ID
+  </ResponseField>
+
+  <ResponseField name="organizationId" type="string">
+    Organization ID
+  </ResponseField>
+
+  <ResponseField name="websiteId" type="string">
+    Website ID
+  </ResponseField>
+
+  <ResponseField name="conversationId" type="string">
+    Conversation ID (if linked)
+  </ResponseField>
+
+  <ResponseField name="visitorId" type="string">
+    Visitor ID
+  </ResponseField>
+
+  <ResponseField name="contactId" type="string">
+    Contact ID
+  </ResponseField>
+
+  <ResponseField name="rating" type="number">
+    Rating (1-5)
+  </ResponseField>
+
+  <ResponseField name="topic" type="string">
+    Feedback topic
+  </ResponseField>
+
+  <ResponseField name="comment" type="string">
+    Feedback comment
+  </ResponseField>
+
+  <ResponseField name="trigger" type="string">
+    What triggered the feedback
+  </ResponseField>
+
+  <ResponseField name="source" type="string">
+    Feedback source
+  </ResponseField>
+
+  <ResponseField name="createdAt" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+
+  <ResponseField name="updatedAt" type="string">
+    ISO 8601 timestamp
+  </ResponseField>
+</ResponseField>
+
+### Example Request (Standalone Feedback)
+
+```bash
+curl -X POST https://api.cossistant.com/v1/feedback \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rating": 5,
+    "topic": "product",
+    "comment": "Love the new features!",
+    "trigger": "widget_prompt",
+    "source": "widget"
+  }'
+```
+
+### Example Request (Conversation Feedback)
+
+```bash
+curl -X POST https://api.cossistant.com/v1/feedback \
+  -H "X-Public-Key: pk_test_xxx" \
+  -H "X-Visitor-Id: 01JG000000000000000000000" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "rating": 4,
+    "conversationId": "01JG111111111111111111111",
+    "comment": "Quick response, very helpful!",
+    "trigger": "conversation_resolved",
+    "source": "widget"
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "feedback": {
+    "id": "01JG888888888888888888888",
+    "organizationId": "01JG777777777777777777777",
+    "websiteId": "01JG222222222222222222222",
+    "conversationId": null,
+    "visitorId": "01JG000000000000000000000",
+    "contactId": "01JG999999999999999999999",
+    "rating": 5,
+    "topic": "product",
+    "comment": "Love the new features!",
+    "trigger": "widget_prompt",
+    "source": "widget",
+    "createdAt": "2024-03-13T10:30:00.000Z",
+    "updatedAt": "2024-03-13T10:30:00.000Z"
+  }
+}
+```
+
+---
+
+## List Feedback
+
+<ParamField path="GET /feedback" type="endpoint">
+  Retrieve a paginated list of feedback. **Requires private API key.**
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="trigger" type="string" optional>
+  Filter by trigger (e.g., "conversation_resolved")
+</ParamField>
+
+<ParamField query="source" type="string" optional>
+  Filter by source: "widget", "email", "api"
+</ParamField>
+
+<ParamField query="conversationId" type="string" optional>
+  Filter by conversation ID
+</ParamField>
+
+<ParamField query="visitorId" type="string" optional>
+  Filter by visitor ID
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number
+</ParamField>
+
+<ParamField query="limit" type="number" default="20">
+  Items per page (max 100)
+</ParamField>
+
+### Response
+
+<ResponseField name="feedback" type="array">
+  Array of feedback objects
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata
+
+  <ResponseField name="page" type="number">
+    Current page
+  </ResponseField>
+
+  <ResponseField name="limit" type="number">
+    Items per page
+  </ResponseField>
+
+  <ResponseField name="total" type="number">
+    Total items
+  </ResponseField>
+
+  <ResponseField name="hasNextPage" type="boolean">
+    Whether more pages exist
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET "https://api.cossistant.com/v1/feedback?trigger=conversation_resolved&page=1&limit=20" \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+### Example Response
+
+```json
+{
+  "feedback": [
+    {
+      "id": "01JG888888888888888888888",
+      "organizationId": "01JG777777777777777777777",
+      "websiteId": "01JG222222222222222222222",
+      "conversationId": "01JG111111111111111111111",
+      "visitorId": "01JG000000000000000000000",
+      "contactId": "01JG999999999999999999999",
+      "rating": 5,
+      "topic": "support",
+      "comment": "Quick response, very helpful!",
+      "trigger": "conversation_resolved",
+      "source": "widget",
+      "createdAt": "2024-03-13T10:30:00.000Z",
+      "updatedAt": "2024-03-13T10:30:00.000Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 47,
+    "hasNextPage": true
+  }
+}
+```
+
+---
+
+## Get Feedback by ID
+
+<ParamField path="GET /feedback/:id" type="endpoint">
+  Retrieve a single feedback entry by ID. **Requires private API key.**
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The feedback ID
+</ParamField>
+
+### Response
+
+<ResponseField name="feedback" type="object">
+  The feedback object
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET https://api.cossistant.com/v1/feedback/01JG888888888888888888888 \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+---
+
+## Feedback Topics
+
+Feedback topics help categorize and organize feedback. Common topics include:
+
+- **product**: General product feedback
+- **support**: Support quality feedback
+- **feature_request**: Feature or improvement requests
+- **bug**: Bug reports
+- **documentation**: Documentation feedback
+- **billing**: Billing and pricing feedback
+- **other**: Uncategorized feedback
+
+You can define custom topics that match your business needs.
+
+## Feedback Triggers
+
+Triggers indicate what prompted the feedback request:
+
+- **conversation_resolved**: After a conversation is resolved
+- **widget_prompt**: Proactive widget prompt
+- **email_survey**: Follow-up email survey
+- **nps_survey**: Net Promoter Score survey
+- **custom_prompt**: Custom feedback trigger
+
+## Rating Scale
+
+Ratings use a 1-5 star scale:
+
+- **5**: Excellent / Very satisfied
+- **4**: Good / Satisfied
+- **3**: Average / Neutral
+- **2**: Poor / Dissatisfied
+- **1**: Very poor / Very dissatisfied
+
+You can calculate averages and track trends over time to measure customer satisfaction.
+
+## Authentication
+
+### Submitting Feedback (Public API Key)
+
+Visitors can submit feedback using a public API key with their visitor ID.
+
+### Reading Feedback (Private API Key)
+
+Listing and retrieving feedback requires a private API key for security and privacy.
+
+## Use Cases
+
+### Post-Conversation Feedback
+
+Collect feedback after resolving conversations:
+
+```javascript
+// After conversation is resolved
+fetch('https://api.cossistant.com/v1/feedback', {
+  method: 'POST',
+  headers: {
+    'X-Public-Key': 'pk_test_xxx',
+    'X-Visitor-Id': visitorId,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    rating: 5,
+    conversationId: conversationId,
+    comment: 'Great support!',
+    trigger: 'conversation_resolved'
+  })
+});
+```
+
+### Product Feedback Widget
+
+Collect general product feedback:
+
+```javascript
+fetch('https://api.cossistant.com/v1/feedback', {
+  method: 'POST',
+  headers: {
+    'X-Public-Key': 'pk_test_xxx',
+    'X-Visitor-Id': visitorId,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    rating: 4,
+    topic: 'feature_request',
+    comment: 'Would love to see dark mode!',
+    trigger: 'widget_prompt',
+    source: 'widget'
+  })
+});
+```
+
+### Analytics Dashboard
+
+Fetch feedback for analysis:
+
+```javascript
+// Get recent feedback
+const response = await fetch(
+  'https://api.cossistant.com/v1/feedback?limit=100',
+  {
+    headers: {
+      'Authorization': 'Bearer sk_test_xxx'
+    }
+  }
+);
+
+const { feedback, pagination } = await response.json();
+
+// Calculate average rating
+const avgRating = feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length;
+```
+
+## Best Practices
+
+1. **Link to conversations**: Always include `conversationId` when collecting post-conversation feedback
+
+2. **Use triggers**: Track what prompted feedback to analyze different collection methods
+
+3. **Prompt at the right time**: Ask for feedback when the experience is fresh (right after resolution)
+
+4. **Make it optional**: Don't require comments for ratings to increase response rates
+
+5. **Close the loop**: Respond to negative feedback and thank customers for positive feedback
+
+6. **Track trends**: Monitor average ratings over time to measure improvements

@@ -1,0 +1,314 @@
+---
+title: "Support Widget"
+description: "Pre-built chat support widget with customizable styling and behavior"
+icon: "message"
+---
+
+# Support Widget
+
+The `Support` component is a pre-built, customizable chat widget that provides a complete support experience out of the box.
+
+## Import
+
+```tsx
+import { Support } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+```
+
+## Basic Usage
+
+```tsx
+import { SupportProvider, Support } from "@cossistant/react";
+import "@cossistant/react/styles.css";
+
+export default function App() {
+  return (
+    <SupportProvider publicKey="pk_live_...">
+      <YourApp />
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Props
+
+<ParamField path="side" type="'left' | 'right' | 'top' | 'bottom'" default="right">
+  Position of the widget on the screen
+</ParamField>
+
+<ParamField path="align" type="'start' | 'center' | 'end'" default="end">
+  Alignment along the side
+</ParamField>
+
+<ParamField path="sideOffset" type="number" default={16}>
+  Distance from the edge in pixels
+</ParamField>
+
+<ParamField path="avoidCollisions" type="boolean" default={true}>
+  Whether to reposition when colliding with the viewport edge
+</ParamField>
+
+<ParamField path="theme" type="'light' | 'dark' | 'system'" default="system">
+  Color theme for the widget
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS class for the widget container
+</ParamField>
+
+<ParamField path="classNames" type="object">
+  CSS classes for specific parts of the widget
+</ParamField>
+
+<ParamField path="open" type="boolean">
+  Controlled open state (requires `onOpenChange`)
+</ParamField>
+
+<ParamField path="onOpenChange" type="(open: boolean) => void">
+  Callback when open state changes
+</ParamField>
+
+<ParamField path="onConversationStart" type="(conversation: Conversation) => void">
+  Callback when a new conversation starts
+</ParamField>
+
+<ParamField path="onMessageSent" type="(message: TimelineItem) => void">
+  Callback when a message is sent
+</ParamField>
+
+<ParamField path="locale" type="string" default="en">
+  Locale for internationalization
+</ParamField>
+
+<ParamField path="content" type="object">
+  Custom text content for localization
+</ParamField>
+
+## Examples
+
+### Positioned Left
+
+```tsx
+<Support side="left" align="end" />
+```
+
+### Dark Theme
+
+```tsx
+<Support theme="dark" />
+```
+
+### Controlled State
+
+```tsx
+import { useState } from "react";
+import { Support } from "@cossistant/react";
+
+export default function App() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>
+        Open Support
+      </button>
+      <Support
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      />
+    </>
+  );
+}
+```
+
+### With Event Callbacks
+
+```tsx
+<Support
+  onConversationStart={(conversation) => {
+    console.log("Conversation started:", conversation.id);
+    // Track analytics
+  }}
+  onMessageSent={(message) => {
+    console.log("Message sent:", message);
+    // Track user engagement
+  }}
+/>
+```
+
+### Custom Styling
+
+```tsx
+<Support
+  className="my-custom-widget"
+  classNames={{
+    trigger: "custom-trigger",
+    window: "custom-window",
+    header: "custom-header",
+    timeline: "custom-timeline",
+    composer: "custom-composer",
+  }}
+/>
+```
+
+### Custom Content/Localization
+
+```tsx
+const spanishContent = {
+  title: "Soporte",
+  placeholder: "Escribe un mensaje...",
+  send: "Enviar",
+  close: "Cerrar",
+  minimize: "Minimizar",
+  newConversation: "Nueva conversación",
+};
+
+<Support
+  locale="es"
+  content={spanishContent}
+/>
+```
+
+## Component Structure
+
+The Support widget consists of several parts:
+
+```
+Support
+├── Trigger (floating button)
+├── Window (dialog container)
+│   ├── Header
+│   │   ├── Title
+│   │   ├── Status indicator
+│   │   └── Close button
+│   ├── Timeline (message list)
+│   │   ├── TimelineItem (individual messages)
+│   │   ├── TypingIndicator
+│   │   └── ReadReceipts
+│   └── Composer (message input)
+│       ├── MultimodalInput
+│       ├── FileUpload
+│       └── Send button
+└── QuickOptions (optional)
+```
+
+## Customization with CSS Variables
+
+The widget supports extensive customization via CSS variables:
+
+```css
+.cossistant-support {
+  /* Colors */
+  --cossistant-primary: #649cfc;
+  --cossistant-background: #ffffff;
+  --cossistant-text: #111111;
+  
+  /* Sizes */
+  --cossistant-trigger-size: 60px;
+  --cossistant-window-width: 400px;
+  --cossistant-window-height: 600px;
+  
+  /* Border radius */
+  --cossistant-border-radius: 12px;
+  
+  /* Shadows */
+  --cossistant-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+```
+
+See the [Styling Customization guide](/guides/styling-customization) for more details.
+
+## Accessibility
+
+The Support widget is built with accessibility in mind:
+
+- Full keyboard navigation (Tab, Escape, Enter)
+- Screen reader support with ARIA labels
+- Focus management and focus trapping
+- High contrast mode support
+- Respects `prefers-reduced-motion`
+
+### Keyboard Shortcuts
+
+- **Tab** / **Shift+Tab**: Navigate between elements
+- **Escape**: Close the widget
+- **Enter**: Send message (Shift+Enter for new line)
+- **Ctrl/Cmd + K**: Open widget (when trigger is focused)
+
+## TypeScript
+
+```tsx
+import type { SupportProps } from "@cossistant/react";
+
+const config: SupportProps = {
+  side: "right",
+  theme: "system",
+  onConversationStart: (conversation) => {
+    console.log(conversation.id);
+  },
+};
+
+<Support {...config} />
+```
+
+## Programmatic Control
+
+Control the widget programmatically using the `useSupport` hook:
+
+```tsx
+import { useSupport, Support } from "@cossistant/react";
+
+function CustomTrigger() {
+  const { open, close, toggle, isOpen } = useSupport();
+
+  return (
+    <div>
+      <button onClick={open}>Open Support</button>
+      <button onClick={close}>Close Support</button>
+      <button onClick={toggle}>Toggle Support</button>
+      <p>Widget is {isOpen ? "open" : "closed"}</p>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <SupportProvider publicKey="pk_live_...">
+      <CustomTrigger />
+      <Support />
+    </SupportProvider>
+  );
+}
+```
+
+## Best Practices
+
+<Tip>
+Use the `onConversationStart` callback to track analytics or trigger other actions when users start a conversation.
+</Tip>
+
+<Note>
+The widget maintains its state across opens/closes within the same session. Messages are preserved until the page is refreshed.
+</Note>
+
+<Warning>
+Ensure the `Support` component is placed inside a `SupportProvider` to access the required context.
+</Warning>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Feedback Widget" icon="star" href="/sdk/react/feedback-widget">
+    Collect user feedback with ratings
+  </Card>
+  <Card title="Styling Guide" icon="palette" href="/guides/styling-customization">
+    Customize colors, fonts, and layout
+  </Card>
+  <Card title="Primitives" icon="shapes" href="/sdk/primitives/overview">
+    Build custom UIs with primitives
+  </Card>
+  <Card title="useSupport Hook" icon="hook" href="/sdk/hooks/use-conversation">
+    Programmatic control of the widget
+  </Card>
+</CardGroup>

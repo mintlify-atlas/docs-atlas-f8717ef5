@@ -1,0 +1,488 @@
+---
+title: 'Knowledge'
+description: 'Manage knowledge base entries for AI agents'
+icon: 'book'
+---
+
+## Overview
+
+The Knowledge API allows you to manage knowledge base entries that AI agents use to answer questions. Knowledge entries can be URLs, FAQs, or articles. **All knowledge endpoints require a private API key.**
+
+## List Knowledge Entries
+
+<ParamField path="GET /knowledge" type="endpoint">
+  Retrieve a paginated list of knowledge entries with optional filters.
+</ParamField>
+
+### Query Parameters
+
+<ParamField query="type" type="string" optional>
+  Filter by knowledge type: "url", "faq", "article"
+</ParamField>
+
+<ParamField query="aiAgentId" type="string" optional>
+  Filter by AI agent ID. Use "null" to find entries not assigned to any agent.
+</ParamField>
+
+<ParamField query="page" type="number" default="1">
+  Page number for pagination
+</ParamField>
+
+<ParamField query="limit" type="number" default="20">
+  Number of items per page (max 100)
+</ParamField>
+
+### Response
+
+<ResponseField name="items" type="array">
+  Array of knowledge entry objects
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata
+
+  <ResponseField name="page" type="number">
+    Current page
+  </ResponseField>
+
+  <ResponseField name="limit" type="number">
+    Items per page
+  </ResponseField>
+
+  <ResponseField name="total" type="number">
+    Total number of entries
+  </ResponseField>
+
+  <ResponseField name="hasNextPage" type="boolean">
+    Whether more pages exist
+  </ResponseField>
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET "https://api.cossistant.com/v1/knowledge?type=url&aiAgentId=01JG555555555555555555555&page=1&limit=20" \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+### Example Response
+
+```json
+{
+  "items": [
+    {
+      "id": "01JGAAA000000000000000000",
+      "organizationId": "01JG777777777777777777777",
+      "websiteId": "01JG222222222222222222222",
+      "aiAgentId": "01JG555555555555555555555",
+      "linkSourceId": null,
+      "type": "url",
+      "sourceUrl": "https://docs.example.com/getting-started",
+      "sourceTitle": "Getting Started Guide",
+      "origin": "api",
+      "createdBy": "api_key_01JGBBB...",
+      "contentHash": "abc123def456",
+      "payload": {
+        "content": "Getting started with our product is easy...",
+        "sections": [...]
+      },
+      "metadata": {
+        "lastCrawled": "2024-03-13T10:00:00.000Z",
+        "wordCount": 1250
+      },
+      "isIncluded": true,
+      "sizeBytes": 5120,
+      "createdAt": "2024-03-13T09:00:00.000Z",
+      "updatedAt": "2024-03-13T10:00:00.000Z",
+      "deletedAt": null
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 47,
+    "hasNextPage": true
+  }
+}
+```
+
+---
+
+## Get Knowledge Entry
+
+<ParamField path="GET /knowledge/:id" type="endpoint">
+  Retrieve a single knowledge entry by ID.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The knowledge entry ID
+</ParamField>
+
+### Response
+
+<ResponseField name="knowledge" type="object">
+  The knowledge entry object with all fields
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X GET https://api.cossistant.com/v1/knowledge/01JGAAA000000000000000000 \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+---
+
+## Create Knowledge Entry
+
+<ParamField path="POST /knowledge" type="endpoint">
+  Create a new knowledge entry.
+</ParamField>
+
+### Request Body
+
+<ParamField body="type" type="string" required>
+  Type of knowledge entry: "url", "faq", "article"
+</ParamField>
+
+<ParamField body="origin" type="string" required>
+  Origin of the content: "api", "web_crawler", "manual_upload", "integration"
+</ParamField>
+
+<ParamField body="payload" type="object" required>
+  The knowledge content. Structure varies by type:
+
+  **For URL entries:**
+  ```json
+  {
+    "content": "Full page content",
+    "sections": [
+      {"heading": "Section 1", "content": "..."},
+      {"heading": "Section 2", "content": "..."}
+    ]
+  }
+  ```
+
+  **For FAQ entries:**
+  ```json
+  {
+    "question": "What is your return policy?",
+    "answer": "Our return policy is..."
+  }
+  ```
+
+  **For Article entries:**
+  ```json
+  {
+    "title": "Article Title",
+    "content": "Article content...",
+    "summary": "Brief summary"
+  }
+  ```
+</ParamField>
+
+<ParamField body="aiAgentId" type="string" optional>
+  AI agent ID to assign this knowledge to. Leave empty for global knowledge.
+</ParamField>
+
+<ParamField body="sourceUrl" type="string" optional>
+  Source URL (for URL and Article types)
+</ParamField>
+
+<ParamField body="sourceTitle" type="string" optional>
+  Source title or display name
+</ParamField>
+
+<ParamField body="metadata" type="object" optional>
+  Custom metadata for the entry (e.g., crawl timestamps, tags, categories)
+</ParamField>
+
+### Response
+
+<ResponseField name="knowledge" type="object">
+  The created knowledge entry
+</ResponseField>
+
+### Example Request (URL Entry)
+
+```bash
+curl -X POST https://api.cossistant.com/v1/knowledge \
+  -H "Authorization: Bearer sk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "url",
+    "origin": "api",
+    "sourceUrl": "https://docs.example.com/pricing",
+    "sourceTitle": "Pricing Information",
+    "aiAgentId": "01JG555555555555555555555",
+    "payload": {
+      "content": "Our pricing starts at $49/month...",
+      "sections": [
+        {
+          "heading": "Starter Plan",
+          "content": "Perfect for small teams..."
+        },
+        {
+          "heading": "Professional Plan",
+          "content": "For growing businesses..."
+        }
+      ]
+    },
+    "metadata": {
+      "category": "pricing",
+      "lastUpdated": "2024-03-13"
+    }
+  }'
+```
+
+### Example Request (FAQ Entry)
+
+```bash
+curl -X POST https://api.cossistant.com/v1/knowledge \
+  -H "Authorization: Bearer sk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "faq",
+    "origin": "api",
+    "sourceTitle": "Shipping FAQ",
+    "payload": {
+      "question": "How long does shipping take?",
+      "answer": "Standard shipping takes 3-5 business days. Express shipping is available for next-day delivery."
+    }
+  }'
+```
+
+### Example Response
+
+```json
+{
+  "id": "01JGAAA111111111111111111",
+  "organizationId": "01JG777777777777777777777",
+  "websiteId": "01JG222222222222222222222",
+  "aiAgentId": "01JG555555555555555555555",
+  "linkSourceId": null,
+  "type": "url",
+  "sourceUrl": "https://docs.example.com/pricing",
+  "sourceTitle": "Pricing Information",
+  "origin": "api",
+  "createdBy": "api_key_01JGBBB...",
+  "contentHash": "xyz789abc123",
+  "payload": {
+    "content": "Our pricing starts at $49/month...",
+    "sections": [...]
+  },
+  "metadata": {
+    "category": "pricing",
+    "lastUpdated": "2024-03-13"
+  },
+  "isIncluded": true,
+  "sizeBytes": 2048,
+  "createdAt": "2024-03-13T11:00:00.000Z",
+  "updatedAt": "2024-03-13T11:00:00.000Z",
+  "deletedAt": null
+}
+```
+
+---
+
+## Update Knowledge Entry
+
+<ParamField path="PATCH /knowledge/:id" type="endpoint">
+  Update an existing knowledge entry.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The knowledge entry ID
+</ParamField>
+
+### Request Body
+
+All fields are optional. Only include fields you want to update.
+
+<ParamField body="aiAgentId" type="string" optional>
+  Update the AI agent assignment. Use `null` to make it global.
+</ParamField>
+
+<ParamField body="sourceUrl" type="string" optional>
+  Update the source URL
+</ParamField>
+
+<ParamField body="sourceTitle" type="string" optional>
+  Update the source title
+</ParamField>
+
+<ParamField body="payload" type="object" optional>
+  Update the knowledge content
+</ParamField>
+
+<ParamField body="metadata" type="object" optional>
+  Update custom metadata
+</ParamField>
+
+### Response
+
+<ResponseField name="knowledge" type="object">
+  The updated knowledge entry
+</ResponseField>
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.cossistant.com/v1/knowledge/01JGAAA000000000000000000 \
+  -H "Authorization: Bearer sk_test_xxx" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sourceTitle": "Pricing - Updated",
+    "metadata": {
+      "category": "pricing",
+      "lastUpdated": "2024-03-14",
+      "reviewed": true
+    }
+  }'
+```
+
+---
+
+## Delete Knowledge Entry
+
+<ParamField path="DELETE /knowledge/:id" type="endpoint">
+  Soft delete a knowledge entry. The entry is marked as deleted but not permanently removed.
+</ParamField>
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  The knowledge entry ID
+</ParamField>
+
+### Response
+
+Returns `204 No Content` on success.
+
+### Example Request
+
+```bash
+curl -X DELETE https://api.cossistant.com/v1/knowledge/01JGAAA000000000000000000 \
+  -H "Authorization: Bearer sk_test_xxx"
+```
+
+---
+
+## Knowledge Types
+
+### URL
+
+Knowledge extracted from web pages:
+
+- **Use case**: Documentation, blog posts, product pages
+- **Payload structure**: Full content + structured sections
+- **Source URL**: Required
+
+### FAQ
+
+Question and answer pairs:
+
+- **Use case**: Frequently asked questions, support articles
+- **Payload structure**: Question + Answer
+- **Source URL**: Optional
+
+### Article
+
+Standalone articles or guides:
+
+- **Use case**: Tutorials, how-to guides, knowledge articles
+- **Payload structure**: Title + Content + Summary
+- **Source URL**: Optional
+
+## AI Agent Assignment
+
+### Agent-Specific Knowledge
+
+Assign knowledge to a specific AI agent:
+
+```json
+{
+  "aiAgentId": "01JG555555555555555555555",
+  ...
+}
+```
+
+Only that agent can access this knowledge.
+
+### Global Knowledge
+
+Leave `aiAgentId` as `null` for global knowledge:
+
+```json
+{
+  "aiAgentId": null,
+  ...
+}
+```
+
+All AI agents can access global knowledge.
+
+## Content Hashing
+
+The `contentHash` field is automatically generated from the payload content. It's used to:
+
+- Detect duplicate content
+- Track content changes
+- Optimize vector embeddings
+- Prevent redundant processing
+
+You don't need to manage this field manually.
+
+## Best Practices
+
+1. **Structure content**: Use sections for URLs and clear Q&A format for FAQs
+
+2. **Keep it fresh**: Regularly update knowledge entries to keep content accurate
+
+3. **Use metadata**: Store additional context (categories, tags, dates) in metadata
+
+4. **Assign strategically**: Use agent-specific knowledge for specialized AI agents
+
+5. **Track sources**: Always include `sourceUrl` and `sourceTitle` for attribution
+
+6. **Monitor size**: Keep entries focused (2000-5000 words optimal)
+
+7. **Test coverage**: Ensure your knowledge base covers common questions
+
+## Ingestion Workflow
+
+Typical workflow for adding knowledge:
+
+1. **Crawl or fetch** content from your documentation
+2. **Extract and clean** the content
+3. **Create knowledge entry** via API
+4. **AI processes** the content (embedding generation happens automatically)
+5. **Agent uses** the knowledge to answer questions
+
+## Error Responses
+
+<ResponseField name="400 Bad Request" type="error">
+  Invalid request data or invalid type
+
+  ```json
+  {
+    "error": "BAD_REQUEST",
+    "message": "Invalid type 'invalid'. Must be one of: url, faq, article"
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="404 Not Found" type="error">
+  Knowledge entry not found
+
+  ```json
+  {
+    "error": "NOT_FOUND",
+    "message": "Knowledge entry not found"
+  }
+  ```
+</ResponseField>

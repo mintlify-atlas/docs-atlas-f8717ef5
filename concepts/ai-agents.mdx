@@ -1,0 +1,383 @@
+---
+title: AI Agents
+description: Understanding AI agent configuration, behavior, and knowledge base in Cossistant
+---
+
+# AI Agents
+
+AI agents are autonomous assistants that can participate in conversations, resolve issues, and escalate to human agents when needed. Each website can have one AI agent with customizable behavior, skills, and knowledge.
+
+## What is an AI Agent?
+
+An AI agent is a configured language model that:
+
+- **Responds to visitors** in real-time conversations
+- **Uses tools** to resolve issues (search knowledge, update data, etc.)
+- **Makes decisions** about when to act, escalate, or stay silent
+- **Learns from context** using a dynamic knowledge base
+
+<Info>
+AI agents use prompt documents, skills, and behavior settings to customize their personality and capabilities.
+</Info>
+
+## AI Agent Schema
+
+```typescript packages/types/src/api/ai-agent.ts
+const aiAgentResponseSchema = z.object({
+  id: z.ulid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  
+  // Model configuration
+  basePrompt: z.string(),
+  model: z.string(), // OpenRouter model ID
+  temperature: z.number().nullable(),
+  maxOutputTokens: z.number().nullable(),
+  
+  // Behavior
+  isActive: z.boolean(),
+  goals: z.array(z.string()).nullable(),
+  
+  // Organization
+  organizationId: z.ulid(),
+  websiteId: z.ulid(),
+  
+  // Usage tracking
+  lastUsedAt: z.string().nullable(),
+  usageCount: z.number(),
+  
+  // Onboarding
+  onboardingCompletedAt: z.string().nullable(),
+  
+  // Timestamps
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+```
+
+See the database schema for implementation details.
+
+## Base Prompt
+
+The **base prompt** defines the AI agent's personality and purpose:
+
+```typescript
+{
+  basePrompt: `You are a helpful support assistant for Acme Corp.
+
+You help customers with:
+- Product questions and feature explanations
+- Troubleshooting common issues
+- Billing and account management
+
+Always be friendly, concise, and professional. If you cannot help,
+politely escalate to a human agent.`
+}
+```
+
+<Tip>
+Use the `/api/v1/ai-agents/generate-base-prompt` endpoint to automatically generate a base prompt by scraping your website.
+</Tip>
+
+## Goals and Intents
+
+AI agents can have multiple goals that shape their behavior:
+
+```typescript packages/types/src/api/ai-agent.ts
+const AI_AGENT_GOALS = [
+  { value: "sales", label: "Increase sales conversions" },
+  { value: "support", label: "Provide customer support" },
+  { value: "product_qa", label: "Answer product questions" },
+  { value: "lead_qualification", label: "Qualify leads" },
+  { value: "scheduling", label: "Schedule appointments" },
+  { value: "feedback", label: "Collect customer feedback" },
+] as const;
+```
+
+## Model Configuration
+
+AI agents support any **OpenRouter** model:
+
+```typescript
+{
+  model: "anthropic/claude-3.5-sonnet",
+  temperature: 0.7,        // 0-2, controls randomness
+  maxOutputTokens: 2048,   // Response length limit
+}
+```
+
+<Note>
+Different models have different capabilities, costs, and speed. Choose based on your use case.
+</Note>
+
+## Behavior Settings
+
+Behavior settings control what the AI agent can do:
+
+```typescript packages/types/src/api/ai-agent.ts
+const aiAgentBehaviorSettingsSchema = z.object({
+  // Capabilities
+  canResolve: z.boolean(),
+  canMarkSpam: z.boolean(),
+  canAssign: z.boolean(),
+  canSetPriority: z.boolean(),
+  canCategorize: z.boolean(),
+  canEscalate: z.boolean(),
+  
+  // Escalation
+  defaultEscalationUserId: z.string().nullable(),
+  maxToolInvocationsPerRun: z.number().int().min(10).max(50),
+  
+  // Background analysis
+  autoAnalyzeSentiment: z.boolean(),
+  autoGenerateTitle: z.boolean(),
+  autoCategorize: z.boolean(),
+});
+```
+
+### Capability Toggles
+
+- **`canResolve`** - Allow AI to mark conversations as resolved
+- **`canMarkSpam`** - Allow AI to mark conversations as spam
+- **`canAssign`** - Allow AI to assign conversations to team members
+- **`canSetPriority`** - Allow AI to change conversation priority
+- **`canCategorize`** - Allow AI to add conversations to views
+- **`canEscalate`** - Allow AI to escalate to human agents
+
+### Background Analysis
+
+- **`autoAnalyzeSentiment`** - Automatically detect conversation sentiment
+- **`autoGenerateTitle`** - Generate conversation titles from content
+- **`autoCategorize`** - Automatically add to matching views
+
+<Info>
+Background analysis runs silently without creating visible timeline items.
+</Info>
+
+## Prompt Documents
+
+AI agents use a system of **prompt documents** for fine-grained control:
+
+### Core Prompt Documents
+
+```typescript packages/types/src/api/ai-agent.ts
+const AI_AGENT_CORE_PROMPT_DOCUMENT_NAMES = [
+  "agent.md",           // System identity
+  "security.md",        // Security policies
+  "behaviour.md",       // Response style
+  "visitor-contact.md", // When to ask for info
+  "participation.md",   // When to respond
+  "decision.md",        // Decision-making logic
+  "grounding.md",       // Knowledge grounding
+  "capabilities.md",    // Tool usage
+] as const;
+```
+
+### Editable Core Prompts
+
+Some core prompts can be customized:
+
+- **`behaviour.md`** - Tone, style, and response format
+- **`participation.md`** - When to reply vs. stay silent
+- **`grounding.md`** - How to use knowledge sources
+- **`capabilities.md`** - Tool selection and usage
+- **`visitor-contact.md`** - When to ask for visitor info
+- **`decision.md`** - Smart decision-making rules
+
+<Tip>
+Core prompts have default values that work well out-of-the-box. Only customize if you need specific behavior.
+</Tip>
+
+## Skills
+
+Skills are custom prompt documents that extend AI capabilities:
+
+```typescript packages/types/src/api/ai-agent.ts
+const createSkillDocumentRequestSchema = z.object({
+  name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}\.md$/),
+  content: z.string().max(50_000),
+  enabled: z.boolean().optional(),
+  priority: z.number().int().min(-100).max(100).optional(),
+});
+```
+
+### Example Skill: Refund Workflow
+
+```markdown skills/refund-workflow.md
+## Refund Workflow
+
+When a visitor requests a refund:
+
+1. Ask for the order ID
+2. Verify the order is within 30-day refund window
+3. Collect the reason for refund
+4. Use the `process_refund` tool if approved
+5. Confirm the refund with the visitor
+
+**Important**: Never process refunds without order verification.
+```
+
+<Info>
+Skills can be enabled/disabled and have priority levels to control execution order.
+</Info>
+
+## Tool Capabilities
+
+AI agents can use tools to interact with the system:
+
+```typescript packages/types/src/api/ai-agent.ts
+const aiAgentCapabilitiesToolStateSchema = z.object({
+  id: aiAgentToolIdSchema,
+  label: z.string(),
+  description: z.string(),
+  category: z.enum([...AI_AGENT_TOOL_CATEGORIES]),
+  enabled: z.boolean(),
+  
+  // Associated skill
+  skillName: z.string(),
+  skillContent: z.string(),
+  skillDocumentId: z.ulid().nullable(),
+  skillHasOverride: z.boolean(),
+});
+```
+
+### Built-in Tools
+
+Common tools include:
+- **`search_knowledge`** - Search the knowledge base
+- **`resolve_conversation`** - Mark conversation as resolved
+- **`escalate_to_human`** - Request human assistance
+- **`update_priority`** - Change conversation priority
+- **`add_to_view`** - Categorize conversations
+
+<Note>
+Each tool has an associated skill document that guides when and how to use it.
+</Note>
+
+## Knowledge Base
+
+AI agents learn from your content through the knowledge base:
+
+```typescript apps/api/src/db/schema/ai-agent.ts
+{
+  // Training status
+  trainingStatus: text("training_status").default("idle"),
+  trainingProgress: integer("training_progress").default(0),
+  trainingError: text("training_error"),
+  lastTrainedAt: timestamp("last_trained_at"),
+  trainedItemsCount: integer("trained_items_count"),
+}
+```
+
+Knowledge sources include:
+- **Website pages** (crawled automatically)
+- **FAQ documents**
+- **Help articles**
+- **API documentation**
+
+<Info>
+The knowledge base is vectorized and retrieved using semantic search during conversations.
+</Info>
+
+## AI Agent Lifecycle
+
+### 1. Creation
+
+```typescript
+const agent = await createAiAgent({
+  name: "Support Assistant",
+  basePrompt: "You are a helpful support agent...",
+  model: "anthropic/claude-3.5-sonnet",
+  goals: ["support", "product_qa"],
+});
+```
+
+### 2. Training
+
+Train the AI on your knowledge base:
+
+```typescript
+await trainAiAgent(agentId, {
+  sources: ["website", "faqs", "docs"]
+});
+```
+
+### 3. Activation
+
+Enable the AI to respond to conversations:
+
+```typescript
+await updateAiAgent(agentId, {
+  isActive: true
+});
+```
+
+### 4. Monitoring
+
+Track usage and performance:
+
+```typescript
+{
+  usageCount: 1247,
+  lastUsedAt: "2026-03-13T10:30:00Z",
+  onboardingCompletedAt: "2026-03-01T09:00:00Z",
+}
+```
+
+## Processing Workflow
+
+When a message arrives, the AI agent:
+
+1. **Reads context** - Conversation history, visitor metadata, current page
+2. **Makes decision** - Should I respond? What mode? (public/private/background)
+3. **Searches knowledge** - Retrieve relevant documentation
+4. **Generates response** - Create a helpful reply
+5. **Uses tools** - Execute actions if needed (resolve, escalate, etc.)
+6. **Sends response** - Post timeline item to conversation
+
+<Tip>
+The AI tracks the last processed message ID to avoid duplicate responses in concurrent scenarios.
+</Tip>
+
+## Escalation
+
+AI agents can escalate conversations to humans:
+
+```typescript apps/api/src/db/schema/conversation.ts
+{
+  escalatedAt: timestamp("escalated_at"),
+  escalatedByAiAgentId: ulidReference("escalated_by_ai_agent_id"),
+  escalationReason: text("escalation_reason"),
+  escalationHandledAt: timestamp("escalation_handled_at"),
+  escalationHandledByUserId: ulidReference("..."),
+}
+```
+
+Escalation happens when:
+- The visitor explicitly requests a human
+- The AI lacks confidence in its answer
+- The issue requires manual intervention
+- Tool execution hits the max invocation limit
+
+## AI Pause Control
+
+Human agents can pause the AI:
+
+```typescript apps/api/src/db/schema/conversation.ts
+{
+  aiPausedUntil: timestamp("ai_paused_until"),
+}
+```
+
+When paused, the AI will not respond until the timestamp expires.
+
+<Info>
+This allows human agents to take over sensitive conversations without AI interference.
+</Info>
+
+## Related Concepts
+
+- [Conversations](/concepts/conversations) - AI agents participate in conversations
+- [Realtime](/concepts/realtime) - Real-time AI processing events
+- [Feedback System](/concepts/feedback-system) - Collect feedback on AI responses
+- [Visitors](/concepts/visitors) - AI agents access visitor metadata for context

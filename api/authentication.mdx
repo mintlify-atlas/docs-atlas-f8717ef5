@@ -1,0 +1,320 @@
+---
+title: "Authentication"
+description: "Authenticate API requests using public and private API keys"
+icon: "key"
+---
+
+# Authentication
+
+The Cossistant API uses API keys to authenticate requests. There are two types of keys: **public keys** for client-side use and **private keys** for server-side use.
+
+## API Key Types
+
+### Public Keys
+
+Public keys are safe to use in client-side code (browsers, mobile apps):
+
+- Prefix: `pk_live_` (production) or `pk_test_` (test mode)
+- Used for: Creating conversations, sending visitor messages, visitor identification
+- Permissions: Read visitor data, create conversations, send messages
+
+```javascript
+const publicKey = "pk_live_1234567890abcdef";
+```
+
+### Private Keys
+
+Private keys should only be used in server-side code:
+
+- Prefix: `sk_live_` (production) or `sk_test_` (test mode)
+- Used for: Full API access, managing resources, analytics
+- Permissions: All API operations
+
+```javascript
+const privateKey = "sk_live_abcdef1234567890";
+```
+
+<Warning>
+**Never expose your private API key in client-side code.** It grants full access to your account and data.
+</Warning>
+
+## Getting Your API Keys
+
+1. Log in to the [Cossistant Dashboard](https://cossistant.com/dashboard)
+2. Navigate to **Settings** → **API Keys**
+3. Copy your public and private keys
+4. Use test keys for development, live keys for production
+
+## Authentication Methods
+
+### Bearer Token (Recommended)
+
+Include your API key in the `Authorization` header:
+
+```bash
+curl https://api.cossistant.com/v1/conversations \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+### JavaScript/TypeScript Example
+
+```typescript
+const response = await fetch("https://api.cossistant.com/v1/conversations", {
+  headers: {
+    "Authorization": `Bearer ${process.env.COSSISTANT_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+});
+```
+
+### Using the SDK
+
+The SDK handles authentication automatically:
+
+```typescript
+import { createClient } from "@cossistant/core";
+
+const client = createClient({
+  apiKey: process.env.COSSISTANT_PRIVATE_KEY,
+  apiUrl: "https://api.cossistant.com",
+});
+
+const conversations = await client.conversations.list();
+```
+
+## Public vs Private Key Usage
+
+### Client-Side (Public Key)
+
+Use public keys for operations from the browser:
+
+```typescript
+// ✅ Safe - using public key in browser
+const publicClient = createClient({
+  apiKey: "pk_live_...",
+  apiUrl: "https://api.cossistant.com",
+});
+
+// Create conversation
+await publicClient.conversations.create({
+  websiteId: "ws_...",
+  visitorId: "visitor_...",
+});
+
+// Send message
+await publicClient.messages.send({
+  conversationId: "conv_...",
+  text: "Hello!",
+});
+```
+
+### Server-Side (Private Key)
+
+Use private keys for operations from your server:
+
+```typescript
+// ✅ Safe - using private key on server
+const privateClient = createClient({
+  apiKey: process.env.COSSISTANT_PRIVATE_KEY,
+  apiUrl: "https://api.cossistant.com",
+});
+
+// List all conversations (requires private key)
+await privateClient.conversations.list({
+  status: "open",
+  limit: 100,
+});
+
+// Send team member message (requires private key)
+await privateClient.messages.send({
+  conversationId: "conv_...",
+  sender: {
+    type: "team_member",
+    id: "tm_...",
+  },
+  text: "Hello from our team!",
+});
+```
+
+## WebSocket Authentication
+
+WebSocket connections support two authentication methods:
+
+### 1. API Key Authentication
+
+Send the API key during connection:
+
+```javascript
+const ws = new WebSocket(
+  "wss://api.cossistant.com/ws?apiKey=pk_live_..."
+);
+```
+
+### 2. Session-Based Authentication
+
+For authenticated users, use session cookies:
+
+```javascript
+const ws = new WebSocket("wss://api.cossistant.com/ws", {
+  headers: {
+    Cookie: "session=...",
+  },
+});
+```
+
+See the [WebSocket Authentication guide](/api/websocket/connection#authentication) for more details.
+
+## Environment Variables
+
+Store API keys in environment variables:
+
+<Tabs>
+  <Tab title=".env.local">
+    ```bash
+    # Public key (safe for client-side)
+    NEXT_PUBLIC_COSSISTANT_PUBLIC_KEY=pk_live_...
+    
+    # Private key (server-side only)
+    COSSISTANT_PRIVATE_KEY=sk_live_...
+    
+    # API URLs
+    NEXT_PUBLIC_COSSISTANT_API_URL=https://api.cossistant.com
+    NEXT_PUBLIC_COSSISTANT_WS_URL=wss://api.cossistant.com/ws
+    ```
+  </Tab>
+  <Tab title=".env">
+    ```bash
+    # Vite
+    VITE_COSSISTANT_PUBLIC_KEY=pk_live_...
+    VITE_COSSISTANT_PRIVATE_KEY=sk_live_...
+    
+    # Create React App
+    REACT_APP_COSSISTANT_PUBLIC_KEY=pk_live_...
+    REACT_APP_COSSISTANT_PRIVATE_KEY=sk_live_...
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+Add `.env` and `.env.local` to your `.gitignore` to prevent committing secrets to version control.
+</Warning>
+
+## Test Mode
+
+Use test mode keys during development:
+
+```bash
+# Test mode keys
+COSSISTANT_PUBLIC_KEY=pk_test_1234567890
+COSSISTANT_PRIVATE_KEY=sk_test_0987654321
+```
+
+Test mode features:
+
+- Isolated data (doesn't affect production)
+- No emails sent
+- No real notifications
+- Data can be safely deleted
+- Same API behavior as production
+
+## Key Rotation
+
+Rotate your API keys regularly for security:
+
+1. Generate a new API key in the dashboard
+2. Update your application with the new key
+3. Deploy the changes
+4. Revoke the old key after confirming the new one works
+
+## Permissions
+
+API keys have different permission levels:
+
+| Operation | Public Key | Private Key |
+|-----------|------------|-------------|
+| Create conversation | ✅ | ✅ |
+| Send visitor message | ✅ | ✅ |
+| Send team message | ❌ | ✅ |
+| List conversations | ❌ | ✅ |
+| Get visitor data | ✅ | ✅ |
+| Update visitor | ✅ | ✅ |
+| Submit feedback | ✅ | ✅ |
+| List feedback | ❌ | ✅ |
+| Manage knowledge | ❌ | ✅ |
+| Admin operations | ❌ | ✅ |
+
+## Error Responses
+
+Authentication errors return 401 status:
+
+```json
+{
+  "error": {
+    "code": "authentication_failed",
+    "message": "Invalid API key"
+  }
+}
+```
+
+Common authentication errors:
+
+| Error Code | Description |
+|-----------|-------------|
+| `authentication_failed` | Invalid or missing API key |
+| `key_revoked` | API key has been revoked |
+| `insufficient_permissions` | Key doesn't have required permissions |
+| `test_mode_mismatch` | Test key used in live mode or vice versa |
+
+## Best Practices
+
+<Tip>
+Use environment variables to store API keys, never hardcode them in your source code.
+</Tip>
+
+<Note>
+Different environments (development, staging, production) should use different API keys.
+</Note>
+
+<Warning>
+If you suspect your private key has been compromised, revoke it immediately and generate a new one.
+</Warning>
+
+### Checklist
+
+- ✅ Use public keys for client-side code
+- ✅ Use private keys for server-side code
+- ✅ Store keys in environment variables
+- ✅ Add `.env` files to `.gitignore`
+- ✅ Use test keys during development
+- ✅ Rotate keys regularly
+- ✅ Monitor API key usage in the dashboard
+- ✅ Revoke unused or compromised keys
+
+## TypeScript Types
+
+```typescript
+type ApiKey = `pk_${"live" | "test"}_${string}` | `sk_${"live" | "test"}_${string}`;
+
+interface ClientConfig {
+  apiKey: ApiKey;
+  apiUrl: string;
+  timeout?: number;
+}
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="API Overview" icon="code" href="/api/overview">
+    Learn about the Cossistant API
+  </Card>
+  <Card title="Rate Limits" icon="gauge" href="/api/rate-limits">
+    Understand rate limiting
+  </Card>
+  <Card title="WebSocket Auth" icon="bolt" href="/api/websocket/connection">
+    WebSocket authentication
+  </Card>
+  <Card title="Security Best Practices" icon="shield" href="/guides/authentication">
+    Security guidelines
+  </Card>
+</CardGroup>

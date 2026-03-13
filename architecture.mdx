@@ -1,0 +1,643 @@
+---
+title: Architecture Overview
+description: Understand Cossistant's monorepo structure, tech stack, and how components work together
+---
+
+Cossistant is built as a modern monorepo using Turborepo, with a clear separation between frontend packages, backend services, and shared utilities.
+
+## Monorepo Structure
+
+The project is organized as a Turborepo monorepo with workspaces for apps, packages, and examples.
+
+```
+cossistant/
+├── apps/
+│   ├── api/          # Hono API server
+│   ├── web/          # Next.js dashboard
+│   ├── workers/      # Background job workers
+│   └── facehash-landing/  # Marketing site
+├── packages/
+│   ├── react/        # Core React SDK
+│   ├── next/         # Next.js bindings
+│   ├── core/         # API client
+│   ├── types/        # Shared TypeScript types
+│   ├── jobs/         # Job queue utilities
+│   ├── redis/        # Redis utilities
+│   ├── transactional/  # Email templates
+│   └── ...
+├── examples/
+│   └── nextjs-tailwind/  # Example implementation
+└── tinybird/         # Analytics pipeline
+```
+
+### Apps Directory
+
+<CardGroup cols={2}>
+  <Card title="api" icon="server">
+    **Hono API Server**
+    
+    RESTful API with tRPC, WebSocket support, and OpenAPI documentation. Handles all backend logic.
+  </Card>
+  
+  <Card title="web" icon="window">
+    **Next.js Dashboard**
+    
+    Admin dashboard for managing conversations, contacts, and settings. Built with App Router.
+  </Card>
+  
+  <Card title="workers" icon="gears">
+    **Background Workers**
+    
+    Processes async tasks like email sending, AI responses, and analytics aggregation.
+  </Card>
+  
+  <Card title="facehash-landing" icon="browser">
+    **Marketing Site**
+    
+    Public-facing landing pages and documentation site.
+  </Card>
+</CardGroup>
+
+### Packages Directory
+
+<CardGroup cols={2}>
+  <Card title="@cossistant/react" icon="react">
+    **React SDK**
+    
+    Headless hooks, primitives, and prebuilt components for embedding Cossistant in React apps.
+  </Card>
+  
+  <Card title="@cossistant/next" icon="n">
+    **Next.js Package**
+    
+    Next.js-specific utilities and bindings. Re-exports React SDK with Next.js optimizations.
+  </Card>
+  
+  <Card title="@cossistant/core" icon="cube">
+    **Core Library**
+    
+    API client for connecting to Cossistant backend. Used by React SDK internally.
+  </Card>
+  
+  <Card title="@cossistant/types" icon="code">
+    **Type Definitions**
+    
+    Shared TypeScript types used across all packages and apps.
+  </Card>
+</CardGroup>
+
+---
+
+## Tech Stack
+
+Cossistant leverages modern, performant technologies across the stack.
+
+### Frontend
+
+| Technology | Purpose | Location |
+|------------|---------|----------|
+| **React 19** | UI framework | `packages/react/` |
+| **Next.js 16** | Full-stack framework | `apps/web/`, `packages/next/` |
+| **TypeScript** | Type safety | All packages |
+| **TailwindCSS** | Styling system | `packages/react/`, `apps/web/` |
+| **Zustand** | State management | `packages/react/src/support/store/` |
+| **React Query** | Server state | `apps/web/src/` |
+| **Floating UI** | Positioning | `packages/react/` |
+
+### Backend
+
+| Technology | Purpose | Location |
+|------------|---------|----------|
+| **Hono** | HTTP framework | `apps/api/src/index.ts` |
+| **tRPC** | Type-safe RPC | `apps/api/src/trpc/` |
+| **WebSockets** | Real-time messaging | `apps/api/src/ws/` |
+| **Drizzle ORM** | Database access | `apps/api/src/db/` |
+| **PostgreSQL** | Primary database | `docker-compose.yml` |
+| **Redis** | Caching & pub/sub | `docker-compose.yml` |
+| **Better Auth** | Authentication | `apps/api/src/lib/auth/` |
+
+### AI & Analytics
+
+| Technology | Purpose | Location |
+|------------|---------|----------|
+| **Vercel AI SDK** | AI integration | `apps/api/src/ai-pipeline/` |
+| **OpenRouter** | LLM provider | `apps/api/src/ai-pipeline/` |
+| **Tinybird** | Analytics pipeline | `tinybird/` |
+| **pgvector** | Vector search | PostgreSQL extension |
+
+### Infrastructure
+
+| Technology | Purpose | Location |
+|------------|---------|----------|
+| **Docker** | Containerization | `Dockerfile.api`, `Dockerfile.workers` |
+| **Turborepo** | Monorepo management | `turbo.json` |
+| **Bun** | Package manager & runtime | `package.json` |
+| **Biome** | Linting & formatting | `biome.jsonc` |
+
+---
+
+## Component Architecture
+
+### React SDK Structure
+
+The React SDK is designed with a layered architecture:
+
+```
+@cossistant/react/
+├── provider.tsx          # Top-level context provider
+├── support/
+│   ├── index.tsx         # Main Support component
+│   ├── components/       # UI components
+│   ├── context/          # React contexts
+│   ├── store/            # Zustand stores
+│   └── pages/            # Internal page routing
+├── feedback/
+│   ├── index.tsx         # Feedback widget
+│   └── components/       # Feedback UI components
+├── primitives/           # Headless components
+├── hooks/                # Reusable React hooks
+├── realtime/             # WebSocket integration
+└── utils/                # Utility functions
+```
+
+### Provider Hierarchy
+
+Cossistant uses a nested provider pattern for context management:
+
+```tsx
+<CossistantProvider>        // API client & website data
+  <SupportRealtimeProvider>  // WebSocket connection
+    <ControlledStateProvider> // Open/close state
+      <SupportEventsProvider> // Event handlers
+        <ThemeWrapper>        // Theme detection
+          <Support />         // Widget UI
+        </ThemeWrapper>
+      </SupportEventsProvider>
+    </ControlledStateProvider>
+  </SupportRealtimeProvider>
+</CossistantProvider>
+```
+
+<Note>
+Each provider can be used independently, allowing for flexible composition and testing.
+</Note>
+
+### State Management
+
+State is managed using a combination of approaches:
+
+**Zustand Stores** (Local UI State):
+- `support-store.ts`: Widget open/closed, current page
+- `processing-store.ts`: AI processing indicators
+- `typing-store.ts`: Typing indicators
+- `seen-store.ts`: Read receipt tracking
+
+**React Query** (Server State):
+- Conversation fetching
+- Message history
+- Contact data
+- Website configuration
+
+**React Context** (Shared Configuration):
+- Provider settings
+- Event handlers
+- Theme preferences
+- WebSocket connection
+
+---
+
+## API Architecture
+
+The API server uses Hono with a modular router structure.
+
+### Server Structure
+
+```typescript
+// apps/api/src/index.ts
+const app = new OpenAPIHono()
+
+// Middleware
+app.use(logger())
+app.use(secureHeaders())
+app.use(cors({ origin: acceptedOrigins }))
+
+// Routes
+app.route('/api/v1', routers)        // REST API
+app.route('/api/auth', auth.handler) // Authentication
+app.use('/trpc', trpcServer)         // tRPC endpoints
+app.get('/ws', websocket)            // WebSocket upgrade
+
+// Start server
+Bun.serve({
+  port: env.PORT,
+  fetch: app.fetch,
+  websocket: upgradedWebsocket
+})
+```
+
+### tRPC Routers
+
+The API uses tRPC for type-safe procedure calls:
+
+```
+apps/api/src/trpc/routers/
+├── _app.ts                    # Root router
+├── conversation.ts            # Conversation operations
+├── message.ts                 # Message operations
+├── visitor.ts                 # Visitor operations
+├── contact.ts                 # Contact operations
+├── website.ts                 # Website configuration
+└── ...
+```
+
+Each router defines strongly-typed procedures:
+
+```typescript
+// Example router structure
+export const conversationRouter = t.router({
+  list: publicProcedure
+    .input(z.object({ limit: z.number() }))
+    .query(({ input }) => { /* ... */ }),
+    
+  get: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input }) => { /* ... */ }),
+    
+  create: publicProcedure
+    .input(createConversationSchema)
+    .mutation(({ input }) => { /* ... */ })
+})
+```
+
+### Database Layer
+
+**Drizzle ORM** provides type-safe database access:
+
+```
+apps/api/src/db/
+├── index.ts              # Database client
+├── schema/               # Table schemas
+│   ├── conversations.ts
+│   ├── messages.ts
+│   ├── visitors.ts
+│   └── ...
+├── queries/              # Reusable queries
+│   ├── conversation.ts
+│   ├── message.ts
+│   └── ...
+└── migrations/           # Schema migrations
+```
+
+Example schema definition:
+
+```typescript
+// Simplified schema example
+export const conversations = pgTable('conversations', {
+  id: text('id').primaryKey(),
+  websiteId: text('website_id').notNull(),
+  visitorId: text('visitor_id').notNull(),
+  status: text('status').notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow()
+})
+```
+
+---
+
+## Real-Time System
+
+### WebSocket Architecture
+
+Cossistant uses a custom WebSocket implementation for real-time features.
+
+#### Connection Flow
+
+1. **Client Initiates**: React SDK connects via `useRealtimeConnection()`
+2. **Authentication**: JWT token passed during WebSocket handshake
+3. **Registration**: Connection registered in `ConnectionRegistry`
+4. **Event Subscription**: Client subscribes to relevant channels
+5. **Message Flow**: Bidirectional event streaming
+
+#### WebSocket Router
+
+```typescript
+// apps/api/src/ws/router.ts
+export const websocketRouter = {
+  // Client -> Server events
+  'conversation:typing': handleTyping,
+  'conversation:seen': handleSeen,
+  'conversation:subscribe': handleSubscribe,
+  
+  // Server -> Client events (via pub/sub)
+  'conversation:message': broadcastMessage,
+  'conversation:update': broadcastUpdate,
+  'ai:processing': broadcastProcessing
+}
+```
+
+### Pub/Sub System
+
+Redis powers the pub/sub system for multi-instance deployments:
+
+```typescript
+// apps/api/src/ws/realtime-pubsub.ts
+class RealtimePubSub {
+  async publish(channel: string, event: RealtimeEvent) {
+    await redis.publish(channel, JSON.stringify(event))
+  }
+  
+  async subscribe(channel: string, handler: EventHandler) {
+    await redis.subscribe(channel, (message) => {
+      const event = JSON.parse(message)
+      handler(event)
+    })
+  }
+}
+```
+
+<Info>
+The pub/sub system enables horizontal scaling by synchronizing events across multiple API instances.
+</Info>
+
+---
+
+## Data Flow
+
+### Message Sending Flow
+
+```mermaid
+sequenceDiagram
+    participant Visitor
+    participant React SDK
+    participant API
+    participant Database
+    participant AI Pipeline
+    participant Agent
+    
+    Visitor->>React SDK: Type message
+    React SDK->>API: Send via WebSocket
+    API->>Database: Store message
+    API->>React SDK: Confirm delivery
+    React SDK->>Visitor: Show sent message
+    
+    API->>AI Pipeline: Process message
+    AI Pipeline->>API: Generate response
+    API->>Database: Store AI message
+    API->>React SDK: Stream response
+    React SDK->>Visitor: Display AI reply
+    
+    Agent->>API: Take over conversation
+    API->>React SDK: Notify handoff
+```
+
+### Conversation Lifecycle
+
+1. **Visitor Arrives**: Anonymous visitor session created
+2. **Widget Opens**: WebSocket connection established
+3. **First Message**: Conversation created in database
+4. **AI Processing**: Message analyzed and AI responds (if enabled)
+5. **Agent Join**: Human agent can join conversation
+6. **Ongoing Chat**: Messages flow bidirectionally
+7. **Resolution**: Conversation marked resolved
+8. **Follow-Up**: Visitor can reopen or start new conversation
+
+---
+
+## AI Pipeline
+
+The AI pipeline processes messages through multiple stages:
+
+```
+apps/api/src/ai-pipeline/
+├── index.ts              # Pipeline orchestration
+├── stages/
+│   ├── intent.ts         # Intent detection
+│   ├── context.ts        # Context gathering
+│   ├── generation.ts     # Response generation
+│   └── validation.ts     # Response validation
+└── providers/
+    ├── openrouter.ts     # OpenRouter integration
+    └── custom.ts         # Custom model support
+```
+
+### Pipeline Flow
+
+```typescript
+// Simplified pipeline example
+async function processMessage(message: Message) {
+  // Stage 1: Detect intent
+  const intent = await detectIntent(message)
+  
+  // Stage 2: Gather context
+  const context = await gatherContext(message, intent)
+  
+  // Stage 3: Generate response
+  const response = await generateResponse({
+    message,
+    intent,
+    context,
+    model: 'openai/gpt-4-turbo'
+  })
+  
+  // Stage 4: Validate and send
+  const validated = await validateResponse(response)
+  await sendMessage(validated)
+}
+```
+
+<Warning>
+AI responses are rate-limited per conversation to prevent abuse and control costs.
+</Warning>
+
+---
+
+## Build System
+
+Turborepo orchestrates the build process across all packages.
+
+### Build Pipeline
+
+```json
+// turbo.json (simplified)
+{
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**"]
+    },
+    "@cossistant/react#build": {
+      "outputs": ["dist/**"]
+    },
+    "@cossistant/next#build": {
+      "dependsOn": ["@cossistant/react#build"]
+    }
+  }
+}
+```
+
+### Build Order
+
+1. **Types Package**: Build shared types first
+2. **Core Package**: Build API client
+3. **React Package**: Build React SDK (depends on types + core)
+4. **Next Package**: Build Next.js bindings (depends on React)
+5. **Apps**: Build API and web apps (depend on all packages)
+
+<Tip>
+Turborepo caches build outputs, so unchanged packages are skipped in subsequent builds.
+</Tip>
+
+---
+
+## Deployment Architecture
+
+### Production Setup
+
+```
+┌─────────────┐
+│   CDN       │ (Static assets)
+└──────┬──────┘
+       │
+┌──────▼──────┐
+│ Load        │
+│ Balancer    │
+└──────┬──────┘
+       │
+   ┌───┴───┐
+   │       │
+┌──▼──┐ ┌──▼──┐
+│ API │ │ API │ (Multiple instances)
+│  1  │ │  2  │
+└──┬──┘ └──┬──┘
+   │       │
+   └───┬───┘
+       │
+   ┌───▼───────┐
+   │  Redis    │ (Pub/Sub + Cache)
+   │  Cluster  │
+   └───────────┘
+       │
+   ┌───▼────────┐
+   │ PostgreSQL │ (Primary DB)
+   │  Cluster   │
+   └────────────┘
+```
+
+### Scaling Considerations
+
+**Horizontal Scaling**:
+- Multiple API instances behind load balancer
+- Redis pub/sub synchronizes WebSocket events
+- Stateless API design enables easy scaling
+
+**Database Scaling**:
+- PostgreSQL read replicas for query performance
+- Connection pooling with PgBouncer
+- Indexed queries for fast lookups
+
+**Caching Strategy**:
+- Redis for session data and hot data
+- CDN for static assets
+- In-memory caching for frequently accessed data
+
+---
+
+## Development Workflow
+
+### Local Development
+
+```bash
+# Start all services
+bun dev
+
+# This runs:
+# 1. docker compose up -d  (PostgreSQL + Redis)
+# 2. turbo run dev         (All apps in watch mode)
+```
+
+### Code Quality Tools
+
+- **Biome**: Fast linting and formatting
+- **TypeScript**: Strict type checking across all packages
+- **Husky**: Git hooks for pre-commit checks
+- **Commitlint**: Conventional commit messages
+- **Changesets**: Version management and changelogs
+
+### Testing Strategy
+
+```
+tests/
+├── unit/              # Component & function tests
+├── integration/       # API integration tests
+└── e2e/              # End-to-end tests
+```
+
+<Info>
+The project uses Bun's built-in test runner for fast test execution.
+</Info>
+
+---
+
+## Security Architecture
+
+### Authentication
+
+- **Better Auth**: Session-based authentication for admin dashboard
+- **JWT Tokens**: API key authentication for widget SDK
+- **Secure Cookie**: HTTP-only cookies for sessions
+
+### Authorization
+
+- **Row-Level Security**: Database policies enforce data isolation
+- **API Key Scoping**: Keys limited to specific websites
+- **Rate Limiting**: Hono middleware prevents abuse
+
+### Data Protection
+
+- **HTTPS Only**: All communications encrypted in transit
+- **SQL Injection Prevention**: Parameterized queries via Drizzle
+- **XSS Protection**: Content sanitization and CSP headers
+- **CORS**: Strict origin validation
+
+---
+
+## Extensibility
+
+### Custom Integrations
+
+Cossistant is designed to be extended:
+
+**Custom AI Models**:
+```typescript
+// Add custom AI provider
+import { AIProvider } from '@cossistant/api'
+
+class CustomAI implements AIProvider {
+  async generate(prompt: string) {
+    // Your custom logic
+  }
+}
+```
+
+**Custom Hooks**:
+```typescript
+// Extend with custom hooks
+import { useSupport } from '@cossistant/react'
+
+export function useCustomFeature() {
+  const support = useSupport()
+  // Your custom logic
+}
+```
+
+**Webhook Events**:
+```typescript
+// Listen to events
+app.post('/webhooks/cossistant', async (req) => {
+  const event = req.body
+  
+  if (event.type === 'conversation.created') {
+    // Handle event
+  }
+})
+```

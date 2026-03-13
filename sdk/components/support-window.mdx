@@ -1,0 +1,234 @@
+---
+title: "SupportWindow"
+description: "Dialog container component with focus management and keyboard navigation"
+icon: "window"
+---
+
+The `SupportWindow` component provides a dialog container with built-in open/close state management, escape key handling, focus trap, and focus restoration. It serves as the foundation for the support chat interface.
+
+## Import
+
+```tsx
+import { SupportWindow } from '@cossistant/react/primitives';
+```
+
+## Basic Usage
+
+```tsx
+import { SupportWindow } from '@cossistant/react/primitives';
+import { useState } from 'react';
+
+function App() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>Open Support</button>
+      
+      <SupportWindow 
+        isOpen={isOpen} 
+        onOpenChange={setIsOpen}
+      >
+        <div className="p-4">
+          <h1>Support Chat</h1>
+          <p>How can we help you today?</p>
+        </div>
+      </SupportWindow>
+    </>
+  );
+}
+```
+
+## Render Props Pattern
+
+The window provides render props for dynamic content based on state:
+
+```tsx
+<SupportWindow isOpen={isOpen} onOpenChange={setIsOpen}>
+  {({ isOpen, close }) => (
+    <div>
+      <h1>Support {isOpen ? 'Open' : 'Closed'}</h1>
+      <button onClick={close}>Close Window</button>
+    </div>
+  )}
+</SupportWindow>
+```
+
+## Props
+
+<ParamField path="isOpen" type="boolean" default="false">
+  Controls the open/closed state of the window. When `undefined`, the component uses internal state from the support store.
+</ParamField>
+
+<ParamField path="onOpenChange" type="(open: boolean) => void">
+  Callback fired when the window's open state changes. Use this to control the window state externally.
+</ParamField>
+
+<ParamField path="children" type="ReactNode | ((props: WindowRenderProps) => ReactNode)">
+  Content to render inside the window. Can be static content or a render function that receives `isOpen` and `close` as props.
+</ParamField>
+
+<ParamField path="asChild" type="boolean" default="false">
+  When `true`, the component will merge props with its immediate child element instead of rendering a div wrapper. Useful for custom component composition.
+</ParamField>
+
+<ParamField path="closeOnEscape" type="boolean" default="true">
+  Whether pressing the Escape key should close the window.
+</ParamField>
+
+<ParamField path="trapFocus" type="boolean" default="true">
+  Whether to trap focus within the window when open. When enabled, Tab and Shift+Tab will cycle through focusable elements within the window.
+</ParamField>
+
+<ParamField path="restoreFocus" type="boolean" default="true">
+  Whether to restore focus to the previously focused element when closing the window.
+</ParamField>
+
+<ParamField path="id" type="string" default="'cossistant-window'">
+  The ID attribute for the window element.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes to apply to the window container.
+</ParamField>
+
+## Render Props
+
+When using children as a function, you receive these props:
+
+<ParamField path="isOpen" type="boolean">
+  Current open/closed state of the window.
+</ParamField>
+
+<ParamField path="close" type="() => void">
+  Function to programmatically close the window.
+</ParamField>
+
+## Accessibility Features
+
+### Focus Management
+
+The window automatically manages focus:
+
+- **Auto-focus**: When opened, focuses the first focusable element
+- **Focus trap**: Keeps keyboard navigation within the window
+- **Focus restoration**: Returns focus to the trigger element when closed
+
+### ARIA Attributes
+
+The component automatically sets:
+
+- `role="dialog"` - Identifies the element as a dialog
+- `aria-modal="true"` - Indicates it's a modal dialog
+- `tabIndex={-1}` - Allows the container itself to receive focus
+
+## Keyboard Navigation
+
+<ResponseField name="Escape" type="key">
+  Closes the window (when `closeOnEscape` is enabled)
+</ResponseField>
+
+<ResponseField name="Tab" type="key">
+  Moves focus to the next focusable element within the window. Wraps to the first element when reaching the end.
+</ResponseField>
+
+<ResponseField name="Shift + Tab" type="key">
+  Moves focus to the previous focusable element within the window. Wraps to the last element when at the beginning.
+</ResponseField>
+
+## Advanced Examples
+
+### With Custom Close Behavior
+
+```tsx
+<SupportWindow 
+  isOpen={isOpen}
+  onOpenChange={setIsOpen}
+  closeOnEscape={false}
+>
+  {({ close }) => (
+    <div>
+      <div className="header">
+        <h1>Support Chat</h1>
+        <button onClick={close}>×</button>
+      </div>
+      <div className="content">
+        <p>Content here</p>
+      </div>
+    </div>
+  )}
+</SupportWindow>
+```
+
+### Disabling Focus Management
+
+```tsx
+<SupportWindow 
+  isOpen={isOpen}
+  onOpenChange={setIsOpen}
+  trapFocus={false}
+  restoreFocus={false}
+>
+  <CustomContent />
+</SupportWindow>
+```
+
+### Using asChild Pattern
+
+```tsx
+import { Slot } from '@radix-ui/react-slot';
+
+<SupportWindow isOpen={isOpen} asChild>
+  <CustomDialogContainer>
+    <h1>Support</h1>
+  </CustomDialogContainer>
+</SupportWindow>
+```
+
+## Styling
+
+The component renders a semantic HTML `div` with dialog attributes. Style it using your preferred method:
+
+```tsx
+// With Tailwind
+<SupportWindow 
+  className="fixed inset-0 z-50 bg-white shadow-xl"
+  isOpen={isOpen}
+>
+  {/* content */}
+</SupportWindow>
+
+// With CSS modules
+<SupportWindow 
+  className={styles.supportWindow}
+  isOpen={isOpen}
+>
+  {/* content */}
+</SupportWindow>
+```
+
+## Related Components
+
+- [SupportTrigger](/sdk/primitives/trigger) - Button to open the support window
+- [ConversationTimeline](/sdk/components/conversation-timeline) - Display conversation messages
+- [Content](/sdk/components/support-window) - Higher-level component with positioning
+
+## Type Definitions
+
+```typescript
+type WindowRenderProps = {
+  isOpen: boolean;
+  close: () => void;
+};
+
+type WindowProps = Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & {
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children?: React.ReactNode | ((props: WindowRenderProps) => React.ReactNode);
+  asChild?: boolean;
+  closeOnEscape?: boolean;
+  trapFocus?: boolean;
+  restoreFocus?: boolean;
+  id?: string;
+};
+```

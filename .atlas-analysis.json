@@ -1,0 +1,169 @@
+{
+  "projectType": "saas",
+  "projectName": "Cossistant",
+  "projectDescription": "Open-source customer support platform with customizable AI agents and embeddable chat widgets for developers.",
+  "theme": "palm",
+  "primaryColor": "#649cfc",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "introduction",
+              "features",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Getting Started",
+            "pages": [
+              "getting-started/quickstart",
+              "getting-started/installation",
+              "getting-started/configuration"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/conversations",
+              "concepts/visitors",
+              "concepts/ai-agents",
+              "concepts/feedback-system",
+              "concepts/realtime"
+            ]
+          },
+          {
+            "group": "Integration Guides",
+            "pages": [
+              "guides/react-integration",
+              "guides/nextjs-integration",
+              "guides/styling-customization",
+              "guides/authentication",
+              "guides/websocket-realtime"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/overview",
+              "self-hosting/docker-setup",
+              "self-hosting/environment-variables",
+              "self-hosting/database-setup"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDK Reference",
+        "groups": [
+          {
+            "group": "React SDK",
+            "pages": [
+              "sdk/react/overview",
+              "sdk/react/provider",
+              "sdk/react/support-widget",
+              "sdk/react/feedback-widget"
+            ]
+          },
+          {
+            "group": "Hooks",
+            "pages": [
+              "sdk/hooks/use-conversation",
+              "sdk/hooks/use-conversations",
+              "sdk/hooks/use-send-message",
+              "sdk/hooks/use-visitor",
+              "sdk/hooks/use-realtime-support"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "sdk/components/support-window",
+              "sdk/components/conversation-timeline",
+              "sdk/components/message-composer",
+              "sdk/components/feedback-controls"
+            ]
+          },
+          {
+            "group": "Primitives",
+            "pages": [
+              "sdk/primitives/overview",
+              "sdk/primitives/button",
+              "sdk/primitives/trigger",
+              "sdk/primitives/timeline"
+            ]
+          },
+          {
+            "group": "Next.js SDK",
+            "pages": [
+              "sdk/nextjs/overview",
+              "sdk/nextjs/server-components",
+              "sdk/nextjs/api-routes"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "REST API",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/rate-limits"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/endpoints/conversations",
+              "api/endpoints/messages",
+              "api/endpoints/visitors",
+              "api/endpoints/feedback",
+              "api/endpoints/websites",
+              "api/endpoints/knowledge"
+            ]
+          },
+          {
+            "group": "WebSocket",
+            "pages": [
+              "api/websocket/overview",
+              "api/websocket/events",
+              "api/websocket/connection"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Embeddable React chat widget with headless hooks",
+    "Real-time messaging via WebSocket",
+    "AI-powered support agents with customizable behavior",
+    "Feedback collection system with ratings and comments",
+    "Visitor identification and tracking",
+    "Self-hostable with Docker",
+    "TypeScript-first SDK with full type safety",
+    "Next.js optimized with server component support"
+  ],
+  "publicApiSurface": [
+    "@cossistant/react - CossistantProvider",
+    "@cossistant/react - SupportWidget",
+    "@cossistant/react - FeedbackWidget",
+    "@cossistant/react - useConversation",
+    "@cossistant/react - useSendMessage",
+    "@cossistant/react - useVisitor",
+    "@cossistant/next - CossistantProvider",
+    "REST API - POST /v1/conversations",
+    "REST API - POST /v1/messages",
+    "REST API - GET /v1/visitors",
+    "REST API - POST /v1/feedback",
+    "WebSocket - /ws endpoint for realtime updates"
+  ]
+}
